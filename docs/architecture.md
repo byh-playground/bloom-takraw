@@ -215,7 +215,7 @@ runtime·presentation이 읽는 시뮬레이션 프로필 플래그는 다음과
 | `drill`         | `trainingCommand`, `HudClock`(최소 30Hz), 연습 패널 갱신(`ui.js`), 점수판 연습 칸·세트 칸·랠리 상태(`match-hud.js`) |
 | `waitsForPeers` | `controlsAllowed`, `open`의 `canAdvance`·pump 마감(두 사람이 모일 때까지), 시작 지표(두 사람이 모였을 때 남긴다)    |
 | `repeatable`    | `takrawMatchSetup`의 시드(고정 시드라 넘기지 않는다)                                                                |
-| `scoring`       | 점수판 매치 포인트·듀스 띠                                                                                          |
+| `scoring`       | 점수판 매치 포인트·듀스 표시                                                                                        |
 | `humanInput`    | 터치 버튼(사람 입력이 없는 모드는 소개영상에서만 보인다)                                                            |
 
 모드 이름 비교로 남긴 곳은 정체 확인 두 군데입니다: `openDebugMatch`가 경기가 실제로 `match`로 열렸는지 돌려주는 값, `takrawMatchSetup`의 확인용 시드(`debugSeed`, `openDebugMatch`만 넣는다). 점수판의 경기 종류 이름표(모드 → 문구)는 모드별 데이터라 그대로입니다.

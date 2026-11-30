@@ -3866,6 +3866,15 @@ body[data-mode='training'] .player-panel {
     font-weight: 800;
     white-space: nowrap;
 }
+/* 화면에는 안 보이고 읽기 도구만 읽는다. */
+.match-banner-full {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
 .score-middle:has(> .match-banner:not([hidden])) > #match-type {
     display: none;
 }

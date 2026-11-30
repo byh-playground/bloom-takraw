@@ -182,8 +182,8 @@ class TakrawMatchHud {
             : scoring && status.deuce
               ? [UI.deuceShort(), UI.deuce({ a: hud.score[0], b: hud.score[1] })]
               : ['', ''];
-        this.text('match-banner', label);
-        banner.setAttribute('aria-label', full);
+        this.text('match-banner-label', label);
+        this.text('match-banner-full', full);
         banner.hidden = !label;
         for (const team of [0, 1])
             document

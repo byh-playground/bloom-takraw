@@ -241,6 +241,7 @@ class TakrawGame {
             receive: null,
             intent: null,
             tossTarget: null,
+            serveTarget: null,
             motionPreference: 'auto',
             rally: 0,
         };
@@ -494,6 +495,13 @@ class TakrawGame {
                     ? previous.intent
                     : this.kickIntent(player);
             input.tossTarget = input.intent?.target || null;
+            // 점프 서브 세기는 서버의 첫 터치 전에만 건다. 누른 채 남은 서브 intent가 뒤이은 공중 차기를 바꾸지 않게 매 틱 다시 정한다.
+            input.serveTarget =
+                this.state.lastTouch < 0 &&
+                input.intent?.reason === 'serve' &&
+                player.id === this.serverId(this.state.serving)
+                    ? input.intent.target
+                    : null;
             input.motionPreference =
                 this.state.training && player.id === this.state.selected[0]
                     ? this.state.training.lesson

@@ -1498,7 +1498,7 @@ class TakrawPhysics {
                       input.motionPreference || 'auto',
                       input.aim,
                       muscleResponse,
-                      input.intent?.reason === 'serve' ? input.intent.target : null,
+                      input.serveTarget,
                   )
                 : null;
         if (airTarget) p.jump.airKickStarted = true;

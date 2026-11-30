@@ -1,7 +1,7 @@
 import { TAKRAW_PHYSICS } from './physics.js';
 
 // 제품 버전. package.json의 version과 같아야 하며(빌드 단계가 없어 한 곳에서 읽을 수 없다) scripts/check.cjs가 일치를 검사한다.
-const TAKRAW_VERSION = '0.31.12';
+const TAKRAW_VERSION = '0.31.13';
 // 이름은 뜻이 다른 셋이다. 어느 것도 바꾸면 안 되는 식별자가 아니라 화면에 보이는 이름이다.
 //   TAKRAW_GAME_NAME: 종목 이름(TextPair). 학교 클럽명·"○○ 경기장" 같은 문구 속에 들어간다.
 //   TAKRAW_PRODUCT_NAME: 제품 이름 "블룸 발 배구"/"Bloom Takraw"(TextPair). 홈 제목·소개영상·접속 버전 안내에 쓴다.
@@ -232,6 +232,15 @@ const TAKRAW_CONFIG = Object.freeze({
             actorWidth: 0.38,
             colors: { ai: 0x9ad3e5, human: 0xd8f2ae },
             opacity: { active: 0.8, waiting: 0.4 },
+        },
+        // 점프서브 점프 안내(presentation/markers.js serveRing): 공 둘레 고리가 leadMs 동안 maxRadius(m)에서 minRadius로 좁아지고,
+        // 공이 꼭대기에 닿기 전 windowMs 동안 밝게 켜지며 '지금 점프'를 띄운다. windowMs는 점프 판정(game.js serveCue)도 읽는다.
+        serveCue: {
+            windowMs: 150,
+            leadMs: 450,
+            maxRadius: 0.7,
+            minRadius: 0.19,
+            readyColor: 0xffc21f,
         },
         attackGuide: {
             maxLead: 1.6,

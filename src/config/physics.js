@@ -147,6 +147,8 @@ const TAKRAW_PHYSICS = Object.freeze({
             strongHoldMs: 450,
             weakFlightMs: 1200,
             strongFlightMs: 900,
+            // 발이 맞은 순간 공 속도를 서브 포물선 쪽으로 옮기는 몫(0: 물리 그대로, 1: 항상 포물선, physics.js _assistServe).
+            assist: 0.75,
         },
         contact: {
             horizon: 0.7,

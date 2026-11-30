@@ -2685,7 +2685,8 @@ class TakrawPhysics {
             1,
         );
         const flightMs = serve.weakFlightMs + (serve.strongFlightMs - serve.weakFlightMs) * power;
-        return { x: target.x, power, flight: flightMs / 1000 };
+        // hit: 서브의 첫 터치가 이미 나왔다(_assistServe는 첫 터치에만 한다, _emitTouches).
+        return { x: target.x, power, flight: flightMs / 1000, hit: false };
     }
 
     /** 서브 목표까지 flight초에 닿는 포물선의 속도. 좌우 방향은 발차기의 공격 평면(heading)이 정한다. */
@@ -2719,7 +2720,8 @@ class TakrawPhysics {
         const distance = Math.max(0, -impact.x * p.toward) / (heading.x * p.toward);
         const clearance = this.config.court.netHeight + s.ballRadius + shot.netClearance;
         // Solve the time available before this downward shot falls to net height.
-        // Only the foot's target face/speed changes: the ball remains solver-owned.
+        // Only the foot's target face/speed changes: the ball remains solver-owned
+        // (점프 서브만 접촉 순간 공 속도를 보정한다, _assistServe).
         const drop = Math.max(0, impact.y - clearance);
         const crossingTime = (Math.sqrt(down * down + 2 * s.gravity * drop) - down) / s.gravity;
         const forwardSpeed = this._clamp(
@@ -5229,6 +5231,10 @@ class TakrawPhysics {
                 }
                 const block = this._blockReturn(p, other.part, position, before);
                 if (block) this._deflectBlockedBall(p, block, position);
+                else this._assistServe(p, other.part, position);
+                // 서브의 첫 터치가 어디였든 보정은 여기서 끝난다. 몸에 먼저 맞은 뒤 같은 발차기가 다시 닿아도 랠리 접촉이다.
+                for (const q of this.players)
+                    if (q.kick.airPlan?.serve) q.kick.airPlan.serve.hit = true;
                 events.push({
                     type: 'touch',
                     playerId: p.id,
@@ -5245,6 +5251,24 @@ class TakrawPhysics {
                 this.lastBallTouch = { playerId: p.id, team: p.team, time: this.time };
             }
         }
+    }
+
+    /**
+     * 점프 서브 보정: 차는 발·정강이가 서브 공에 닿으면 공 속도를 접촉 자리에서 서브 목표로 가는 포물선(누른 길이가 정한 비행 시간) 쪽으로
+     * assist(0~1)만큼 옮긴다. 다리가 계획한 속도를 다 내지 못해 공이 자기 코트에 떨어지는 것을 메운다. 나머지 몫은 실제 접촉의 결과다.
+     */
+    _assistServe(p, part, position) {
+        const plan = p.kick.airPlan,
+            serve = plan?.serve,
+            side = p.kick.side;
+        if (!serve || serve.hit || (part !== 'foot' + side && part !== 'lowerLeg' + side)) return;
+        const velocity = this.ball.linvel(),
+            wanted = this._airServeSwing(p, position, plan.axis, serve);
+        const assist = this.settings.airKick.serve.assist;
+        this.ball.setLinvel(
+            this._add(velocity, this._mul(this._sub(wanted, velocity), assist)),
+            true,
+        );
     }
 
     /** 블로킹 되받아치기 속도를 공에 주고, 발이 계속 내려가며 공을 다시 밀지 못하도록 공을 접촉면 밖으로 살짝 옮긴다. */

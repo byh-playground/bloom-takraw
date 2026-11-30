@@ -37,6 +37,7 @@ class TakrawMarkers {
             attackReady: new T.RingGeometry(radius - 0.04, radius - 0.022, 48),
         });
         const overlay = mergeShapes(T, {
+            serveRing: new T.RingGeometry(0.86, 1, 48),
             halo: new T.RingGeometry(0.118, 0.14, 40),
             receiveContact: new T.PlaneGeometry(
                 receive.contactRadius * 1.25,
@@ -200,6 +201,7 @@ class TakrawMarkers {
         if (ball && ball.position.y > 0.3) this.locator(ball);
         this.guides(viewData);
         if (ball) this.halo(ball);
+        if (ball && !context.replay) this.serveRing(viewData, ball);
         this.end();
     }
 
@@ -282,6 +284,37 @@ class TakrawMarkers {
         if (stretch.along !== 1) o.rotateZ(stretch.angle);
         o.updateMatrix();
         this.overlay.add(o.matrix, this.haloColor, 0.85, this.overlayShapes.halo);
+    }
+
+    /** 점프서브 점프 안내 고리: 카메라를 향해 공을 둘러싸고 좁아지다가 점프할 때 밝게 두 겹이 된다. */
+    serveRing(viewData, ball) {
+        const cue = viewData.serveCue?.[this.view.cameraRig.team];
+        if (!cue || cue.timeToApex < 0) return;
+        const settings = this.view.config.visual.serveCue,
+            { colors, opacity } = this.attack,
+            o = this.object;
+        const left = Math.max(0, cue.timeToApex * 1000 - settings.windowMs) / settings.leadMs;
+        const radius = cue.ready
+            ? settings.minRadius
+            : settings.minRadius +
+              (settings.maxRadius - settings.minRadius) * Math.min(1, left);
+        // 멀리서도 읽히게 화면에서 최소 크기를 지킨다.
+        const size = Math.max(radius, 14 * this.pixelSize(ball.position));
+        o.position.copy(ball.position);
+        o.quaternion.copy(this.view.camera.quaternion);
+        const ring = (scale, color, alpha) => {
+            o.scale.setScalar(scale);
+            o.updateMatrix();
+            this.overlay.add(o.matrix, color, alpha, this.overlayShapes.serveRing);
+        };
+        // 밝은 배경에서도 읽히게 어두운 테두리를 바깥에 먼저 깐다.
+        ring(size * 1.16, this.outlineColor, 0.72);
+        if (!cue.ready) {
+            ring(size, this.color.set(colors.approach), 0.95);
+            return;
+        }
+        this.color.set(settings.readyColor);
+        for (const scale of [size, size * 1.1, size * 1.55]) ring(scale, this.color, opacity.ready);
     }
 
     /** 카메라 거리에서 한 화면 픽셀이 차지하는 월드 길이. 가까운 물체는 깊이 1로 막는다. */

@@ -1069,6 +1069,30 @@ class TakrawGame {
         );
     }
 
+    /**
+     * 사람의 점프서브에서 언제 점프할지. 던진 공이 꼭대기에 닿기 직전 visual.serveCue.windowMs 안(ready)이 점프할 때다.
+     * timeToApex(초)는 꼭대기를 지나면 음수다. 던진 서브가 아니거나 이미 점프했으면 null.
+     */
+    serveCue(team) {
+        if (
+            this.state.phase !== 'rally' ||
+            this.state.serveToss?.stage !== 'thrown' ||
+            !this.humanServes(team) ||
+            !this.isJumpServe(team)
+        )
+            return null;
+        const player = this.physics.players[this.state.selected[team]];
+        if (player.jump.active) return null;
+        const timeToApex =
+            this.physics.ball.linvel().y / Math.abs(this.physics.settings.gravity);
+        const window = this.config.visual.serveCue.windowMs / 1000;
+        return {
+            playerId: player.id,
+            timeToApex,
+            ready: timeToApex >= 0 && timeToApex <= window,
+        };
+    }
+
     /** 서브하는 선수. 사람이 있는 팀은 사람이 조작하는 공격수가 뒤에서 서브하고, 사람이 없는 팀은 첫 번째 선수가 서브한다. */
     serverId(team) {
         return this.humanTeams[team] && this.profile.serve
@@ -1767,7 +1791,7 @@ class TakrawGame {
                     this.state.timing,
                     team,
                     'jump',
-                    this.timingJudge.jumpError(guide),
+                    this.serveJumpError(team) ?? this.timingJudge.jumpError(guide),
                     this.state.time,
                 );
             if (input.kickPressed)
@@ -1779,6 +1803,12 @@ class TakrawGame {
                     this.state.time,
                 );
         }
+    }
+
+    /** 점프서브의 점프 입력 오차(초, 늦으면 +): 점프할 구간의 가운데가 기준이다. 점프서브가 아니면 null. */
+    serveJumpError(team) {
+        const cue = this.serveCue(team);
+        return cue ? this.config.visual.serveCue.windowMs / 2000 - cue.timeToApex : null;
     }
 
     /** 사람 선수의 공중 발 접촉만 등급을 받는다. 어떤 접촉이든 해당 선수의 기록은 소비된다. */
@@ -1969,11 +1999,18 @@ class TakrawGame {
                 aerial.time - contactLead <= this.config.training.guide.preholdLead;
             const timeWindow =
                 predicted && aerial.jumpWindow && aerial.time < aerial.maxLead && player.grounded;
-            const jumpWindow =
-                timeWindow && inPosition && settled && !braking && (!needsPrehold || preheld);
+            // 점프서브는 스파이크 점프 계산 대신 공의 꼭대기를 본다(serveCue).
+            const serve = this.serveCue(team);
+            const jumpWindow = serve
+                ? serve.ready
+                : timeWindow && inPosition && settled && !braking && (!needsPrehold || preheld);
             const stage = player.jump.active
                 ? 'kick'
-                : preholdWindow && !preheld
+                : serve
+                  ? serve.ready
+                      ? 'jump'
+                      : 'position'
+                  : preholdWindow && !preheld
                   ? 'kick'
                   : !inPosition || (!settled && !braking)
                     ? 'position'
@@ -2336,6 +2373,7 @@ class TakrawGame {
             events: this.events,
             revision: this.revision,
             attackGuides,
+            serveCue: [this.serveCue(0), this.serveCue(1)],
             receiveGuides: this.getReceiveGuides(),
             training: this.getTrainingFacts(attackGuides[0]),
             teamNames: [...this.teamNames],

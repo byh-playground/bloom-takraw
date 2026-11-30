@@ -109,6 +109,28 @@ kbd {
 .is-home #court-canvas {
     transform: translateX(10%);
 }
+/* 점프서브 점프 순간(presentation/view.js updateServeCue). 위치는 공의 화면 좌표다. */
+.serve-cue {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 20;
+    pointer-events: none;
+    white-space: nowrap;
+    padding: 4px 12px;
+    border-radius: 999px;
+    font-size: 18px;
+    font-weight: 800;
+    color: #213f37;
+    background: #ffc21f;
+    border: 2px solid #213f37;
+}
+.serve-cue[hidden] {
+    display: none;
+}
+#app.serve-tossed #rally-callout {
+    visibility: hidden;
+}
 .scene-shade {
     pointer-events: none;
     position: absolute;

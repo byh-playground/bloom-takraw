@@ -3,6 +3,8 @@ import { takrawHumanPlayerIds } from '../simulation/roster.js';
 import { TAKRAW_MODE_POLICY } from '../config/runtime.js';
 import { takrawNetShape } from '../config/physics.js';
 import { LOCALE } from '../i18n/locale.js';
+import { matchText } from '../i18n/messages/match.js';
+import { takrawMessage } from '../simulation/game.js';
 import { TakrawImpactEffects } from './impact.js';
 import { TakrawReplayImpacts } from './replay-impact.js';
 import { TakrawFieldEffects } from './field-effects.js';
@@ -950,6 +952,7 @@ class TakrawView {
         this.squashBall(viewData.state?.phase, nowMs);
         const ball = this.meshes.get('ball');
         this.markers.draw(viewData, context, ball);
+        this.updateServeCue(viewData, context);
         if (ball) {
             const height = Math.max(0, ball.position.y);
             this.ballHeight.visible = this.ballHeightTicks.visible = height > 0.3;
@@ -1115,6 +1118,30 @@ class TakrawView {
             x: Math.round(((point.x + 1) / 2) * this.width),
             y: Math.round(((1 - point.y) / 2) * this.height),
         };
+    }
+
+    /** 점프서브 점프 순간에 공 위에 '지금 점프'를 띄운다. 글자 요소는 처음 쓸 때 한 번 만든다. */
+    updateServeCue(viewData, context) {
+        // 던진 서브 공이 떠 있는 동안은 가운데 위 안내 상자가 공과 고리를 가려서 숨긴다(styles .serve-tossed).
+        const state = viewData.state;
+        this.canvas.parentElement?.classList.toggle(
+            'serve-tossed',
+            state?.serveToss?.stage === 'thrown' && state.lastTouch < 0 && !context.replay,
+        );
+        const cue = viewData.serveCue?.[this.cameraRig.team],
+            point = cue?.ready && !context.replay ? this.ballScreen() : null;
+        if (!point && !this.serveCueLabel) return;
+        if (!this.serveCueLabel) {
+            const label = document.createElement('div');
+            label.className = 'serve-cue';
+            label.setAttribute('aria-hidden', 'true');
+            label.textContent = matchText(takrawMessage('cueJumpNow'));
+            this.canvas.after(label);
+            this.serveCueLabel = label;
+        }
+        this.serveCueLabel.hidden = !point;
+        if (point)
+            this.serveCueLabel.style.transform = `translate(${point.x}px, ${point.y}px) translate(34px, -50%)`;
     }
 
     /** 화면에 그려진 공의 위치(월드 좌표). 확인용 장면이 카메라를 맞출 때 읽는다. */
@@ -1319,6 +1346,7 @@ class TakrawView {
     }
 
     dispose() {
+        this.serveCueLabel?.remove();
         this.impacts.dispose();
         this.shockWave.dispose();
         for (const material of this.litMaterials.values()) material.dispose();

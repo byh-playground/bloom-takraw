@@ -668,4 +668,14 @@ class TakrawImpactEffects {
     }
 }
 
-export { TakrawImpactEffects, impactStyleKey, takrawContactKind };
+/** 접촉 화면 효과와 스파이크의 정지·복귀가 모두 끝나는 시간(ms). impact는 config.visual.impact. 라이브와 리플레이가 같이 쓴다. */
+function takrawImpactLifetimeMs(impact, payload) {
+    const { styles, intensity, spikeHitstop } = impact;
+    const style = styles[impactStyleKey(styles, payload)];
+    const effectMs = (style.hold + style.life * Math.sqrt(intensity.max)) * 1000;
+    return payload.spike
+        ? Math.max(effectMs, spikeHitstop.holdMs + spikeHitstop.recoveryMs)
+        : effectMs;
+}
+
+export { TakrawImpactEffects, impactStyleKey, takrawContactKind, takrawImpactLifetimeMs };

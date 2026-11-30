@@ -1,4 +1,4 @@
-import { impactStyleKey, takrawContactKind } from './impact.js';
+import { takrawContactKind, takrawImpactLifetimeMs } from './impact.js';
 
 /**
  * 득점 리플레이의 접촉 화면 이펙트. 워커의 그림자 경기가 보낸 접촉·바닥 이벤트를 재생 시각(틱)에 맞춰 TakrawImpactEffects로 띄운다.
@@ -13,16 +13,6 @@ class TakrawReplayImpacts {
         this.source = null;
         this.next = 0;
         this.nodes = [];
-    }
-
-    /** 화면 효과와 스파이크의 정지·복귀가 모두 끝날 때까지 노드를 유지한다. */
-    lifetime(payload) {
-        const { styles, intensity, spikeHitstop } = this.impact;
-        const style = styles[impactStyleKey(styles, payload)];
-        const effectMs = (style.hold + style.life * Math.sqrt(intensity.max)) * 1000;
-        return payload.spike
-            ? Math.max(effectMs, spikeHitstop.holdMs + spikeHitstop.recoveryMs)
-            : effectMs;
     }
 
     /** replay: 재생 상태({ at, tickRate, events }) 또는 null(재생 중이 아님). 프레임마다 부른다. */
@@ -45,7 +35,7 @@ class TakrawReplayImpacts {
             };
             this.nodes.push({
                 tick: event.tick,
-                life: this.lifetime(payload),
+                life: takrawImpactLifetimeMs(this.impact, payload),
                 node: this.impacts.startReplay(payload),
             });
         }

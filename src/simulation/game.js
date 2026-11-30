@@ -1080,7 +1080,7 @@ class TakrawGame {
     }
 
     /**
-     * 사람의 점프서브에서 언제 점프할지. 던진 공이 꼭대기에 닿기 직전 visual.serveCue.windowMs 안(ready)이 점프할 때다.
+     * 사람의 점프서브에서 언제 점프할지. 던진 공이 꼭대기에 닿기 직전 timing.serveJumpWindowMs 안(ready)이 점프할 때다.
      * timeToApex(초)는 꼭대기를 지나면 음수다. 던진 서브가 아니거나 이미 점프했으면 null.
      */
     serveCue(team) {
@@ -1088,7 +1088,7 @@ class TakrawGame {
         const player = this.physics.players[this.state.selected[team]];
         if (player.jump.active) return null;
         const timeToApex = this.physics.ball.linvel().y / Math.abs(this.physics.settings.gravity);
-        const window = this.config.visual.serveCue.windowMs / 1000;
+        const window = this.config.timing.serveJumpWindowMs / 1000;
         return {
             playerId: player.id,
             timeToApex,
@@ -1812,7 +1812,7 @@ class TakrawGame {
     /** 점프서브의 점프 입력 오차(초, 늦으면 +): 점프할 구간의 가운데가 기준이다. 점프서브가 아니면 null. */
     serveJumpError(team) {
         const cue = this.serveCue(team);
-        return cue ? this.config.visual.serveCue.windowMs / 2000 - cue.timeToApex : null;
+        return cue ? this.config.timing.serveJumpWindowMs / 2000 - cue.timeToApex : null;
     }
 
     /** 사람 선수의 공중 발 접촉만 등급을 받는다. 어떤 접촉이든 해당 선수의 기록은 소비된다. */

@@ -1340,7 +1340,7 @@ class TakrawGame {
         // A serve and the last legal team contact must clear the net. Every other
         // grounded kick builds the team's attack, including a human reception.
         if (this.profile.serve && this.state.lastTouch < 0 && this.state.serving === player.team) {
-            // 서브 발차기는 사람·AI 모두 상대 코트 뒤쪽 한가운데를 향해 네트를 넘는 공을 만든다(공중 발차기는 기존 그대로 앞으로 내리찍는다).
+            // 서브 발차기는 사람·AI 모두 상대 코트 뒤쪽 한가운데를 향해 네트를 넘는 공을 만든다(공중 발차기는 누른 길이가 세기다, physics.js _airServeShot).
             const target = {
                 x: player.toward * this.config.ai.serve.groundAim.x,
                 z: 0,

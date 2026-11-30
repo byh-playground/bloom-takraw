@@ -1498,6 +1498,7 @@ class TakrawPhysics {
                       input.motionPreference || 'auto',
                       input.aim,
                       muscleResponse,
+                      input.intent?.reason === 'serve' ? input.intent.target : null,
                   )
                 : null;
         if (airTarget) p.jump.airKickStarted = true;
@@ -2672,6 +2673,35 @@ class TakrawPhysics {
         return { normal, surface: this._sub(impact, this._mul(normal, s.ballRadius)) };
     }
 
+    /**
+     * 점프 서브의 세기: 발차기를 누른 순간부터 공에 닿기까지의 예상 시간(holdSeconds)이 길수록 강하다(비행 시간이 짧아 낮고 빠르다).
+     * 공중 차기는 버튼을 떼면 취소되므로 이 시간이 누르고 있는 시간이다. 계획을 세울 때 한 번 정한다.
+     */
+    _airServeShot(target, holdSeconds) {
+        const serve = this.settings.airKick.serve;
+        const power = this._clamp(
+            (holdSeconds * 1000 - serve.weakHoldMs) / (serve.strongHoldMs - serve.weakHoldMs),
+            0,
+            1,
+        );
+        const flightMs = serve.weakFlightMs + (serve.strongFlightMs - serve.weakFlightMs) * power;
+        return { x: target.x, power, flight: flightMs / 1000 };
+    }
+
+    /** 서브 목표까지 flight초에 닿는 포물선의 속도. 좌우 방향은 발차기의 공격 평면(heading)이 정한다. */
+    _airServeSwing(p, impact, heading, serve) {
+        const s = this.settings;
+        // heading.x의 부호는 toward와 같아 forward는 양수다.
+        const forward = (serve.x - impact.x) / serve.flight / heading.x;
+        return {
+            x: heading.x * forward,
+            y:
+                (s.groundToss.serveHeight - impact.y) / serve.flight +
+                0.5 * s.gravity * serve.flight,
+            z: heading.z * forward,
+        };
+    }
+
     _airContact(p, ballPos, ballVel, lead, aim) {
         const s = this.settings,
             kick = s.airKick;
@@ -2702,13 +2732,17 @@ class TakrawPhysics {
             -down,
             (clearance - impact.y) / flight + 0.5 * s.gravity * flight,
         );
-        // 가운데를 맞혔을 때 공이 이 평면에서 네트를 넘어 내리꽂히는 속도(swing)로 바뀌는 속도 변화가, 발이 공으로 향하는
-        // 방향(approach)과 휘두르는 세기다. 평면이 코트 정면이 아니면 공도 그 평면을 따라 나간다.
-        const swing = {
-            x: heading.x * forwardSpeed,
-            y: Math.min(kick.speed, verticalSpeed),
-            z: heading.z * forwardSpeed,
-        };
+        // 가운데를 맞혔을 때 공이 이 평면에서 원하는 속도(swing)로 바뀌는 속도 변화가, 발이 공으로 향하는 방향(approach)과
+        // 휘두르는 세기다. swing은 스파이크면 네트를 넘어 내리꽂히는 속도, 점프 서브면 서브 목표로 가는 포물선이다.
+        // 평면이 코트 정면이 아니면 공도 그 평면을 따라 나간다.
+        const serve = p.kick.airPlan?.serve;
+        const swing = serve
+            ? this._airServeSwing(p, impact, heading, serve)
+            : {
+                  x: heading.x * forwardSpeed,
+                  y: Math.min(kick.speed, verticalSpeed),
+                  z: heading.z * forwardSpeed,
+              };
         const delta = this._sub(swing, incoming);
         const approach = this._unit(
             delta,
@@ -2849,7 +2883,7 @@ class TakrawPhysics {
      * 공격 평면 조향 → 타격 전환 → 동작 위상 → 접촉 기하 → 마지막 스트로크 길이 → 발목 궤적 → 다리 길이 제한 →
      * 계획 기록 순으로 계산한다. 이 묶음은 Rapier에 쓰지 않고, 읽기 순서는 하나의 메서드였을 때와 같다.
      */
-    _airFootTarget(p, dt, continuingGroundKick, preference, kickAim, response) {
+    _airFootTarget(p, dt, continuingGroundKick, preference, kickAim, response, serveTarget) {
         const ballPos = this.ball.translation(),
             ballVel = this.ball.linvel();
         if (!p.kick.airPlan)
@@ -2861,6 +2895,7 @@ class TakrawPhysics {
                 preference,
                 kickAim,
                 response,
+                serveTarget,
             );
         const plan = p.kick.airPlan;
         const leg = this._airKickLeg(p);
@@ -2941,7 +2976,16 @@ class TakrawPhysics {
     }
 
     /** 공중 발차기 계획을 세운다: 찰 발, 공격 평면, 동작 클립과 시작 위상, 준비 시간, 몸 회전 기준과 그 기준 궤적. */
-    _beginAirPlan(p, ballPos, ballVel, continuingGroundKick, preference, kickAim, response) {
+    _beginAirPlan(
+        p,
+        ballPos,
+        ballVel,
+        continuingGroundKick,
+        preference,
+        kickAim,
+        response,
+        serveTarget,
+    ) {
         const s = this.settings,
             kick = s.airKick,
             root = p.root,
@@ -2965,6 +3009,7 @@ class TakrawPhysics {
             entry: preheld ? 'downward' : 'swing',
             axis,
             remaining,
+            serve: serveTarget ? this._airServeShot(serveTarget, remaining) : null,
             motion: {
                 ...selection,
                 pose,

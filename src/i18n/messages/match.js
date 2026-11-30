@@ -189,8 +189,8 @@ const MATCH = LOCALE.messages({
         en: 'The setter is lifting it high. Get ready on the footprints.',
     },
     serveTossHuman: {
-        ko: '서브 · 공 던지기를 짧게 누르면 낮게, 꾹 누르면 높게 위로 올라갑니다. 달리면서 던지면 공이 달리는 방향으로 날아갑니다. 찰 때는 발차기 버튼에서 누른 곳이 공에 닿는 면이 되어 서브 방향이 바뀝니다. 던지기 전에 엔드라인 안쪽을 밟으면 반칙입니다.',
-        en: 'Serve · Tap the toss for a low throw, hold it for a high one. Throw while running and the ball carries that way. When you kick, the spot you press on the kick button is where the foot meets the ball, so it steers the serve. Stepping inside the end line before the toss is a fault.',
+        ko: '서브 · 공 던지기를 짧게 누르면 낮게, 꾹 누르면 높게 위로 올라갑니다. 달리면서 던지면 공이 달리는 방향으로 날아갑니다. 찰 때는 발차기 버튼에서 누른 곳이 공에 닿는 면이 되어 서브 방향이 바뀝니다. 점프 서브는 발차기를 일찍 눌러 오래 누를수록 낮고 빠르게, 늦게 누르면 높고 느리게 나갑니다. 던지기 전에 엔드라인 안쪽을 밟으면 반칙입니다.',
+        en: 'Serve · Tap the toss for a low throw, hold it for a high one. Throw while running and the ball carries that way. When you kick, the spot you press on the kick button is where the foot meets the ball, so it steers the serve. On a jump serve, pressing kick early and holding longer sends it low and fast; pressing late sends it high and slow. Stepping inside the end line before the toss is a fault.',
     },
     serveCheck: { ko: '서브 · 공의 위치를 확인하세요.', en: 'Serve · Watch where the ball is.' },
     serveRising: {

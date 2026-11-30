@@ -140,6 +140,14 @@ const TAKRAW_PHYSICS = Object.freeze({
             planeStiffness: 90,
             planeDamping: 14,
         },
+        // 점프 서브(physics.js _airServeShot): 누른 순간부터 닿기까지가 weakHoldMs 이하면 가장 약하게(높게 뜸),
+        // strongHoldMs 이상이면 가장 강하게(낮고 빠름) 찬다. 세기는 서브 목표까지의 비행 시간이다.
+        serve: {
+            weakHoldMs: 150,
+            strongHoldMs: 450,
+            weakFlightMs: 1200,
+            strongFlightMs: 900,
+        },
         contact: {
             horizon: 0.7,
             strokeTime: 0.14,

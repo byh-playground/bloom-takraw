@@ -241,6 +241,7 @@ class TakrawGame {
             receive: null,
             intent: null,
             tossTarget: null,
+            serveTarget: null,
             motionPreference: 'auto',
             rally: 0,
         };
@@ -494,6 +495,13 @@ class TakrawGame {
                     ? previous.intent
                     : this.kickIntent(player);
             input.tossTarget = input.intent?.target || null;
+            // 점프 서브 세기는 서버의 첫 터치 전에만 건다. 누른 채 남은 서브 intent가 뒤이은 공중 차기를 바꾸지 않게 매 틱 다시 정한다.
+            input.serveTarget =
+                this.state.lastTouch < 0 &&
+                input.intent?.reason === 'serve' &&
+                player.id === this.serverId(this.state.serving)
+                    ? input.intent.target
+                    : null;
             input.motionPreference =
                 this.state.training && player.id === this.state.selected[0]
                     ? this.state.training.lesson
@@ -1340,7 +1348,7 @@ class TakrawGame {
         // A serve and the last legal team contact must clear the net. Every other
         // grounded kick builds the team's attack, including a human reception.
         if (this.profile.serve && this.state.lastTouch < 0 && this.state.serving === player.team) {
-            // 서브 발차기는 사람·AI 모두 상대 코트 뒤쪽 한가운데를 향해 네트를 넘는 공을 만든다(공중 발차기는 기존 그대로 앞으로 내리찍는다).
+            // 서브 발차기는 사람·AI 모두 상대 코트 뒤쪽 한가운데를 향해 네트를 넘는 공을 만든다(공중 발차기는 누른 길이가 세기다, physics.js _airServeShot).
             const target = {
                 x: player.toward * this.config.ai.serve.groundAim.x,
                 z: 0,

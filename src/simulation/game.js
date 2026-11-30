@@ -925,7 +925,7 @@ class TakrawGame {
                 /^(foot|lowerLeg)/.test(event.part || '') &&
                 this.physics.players[event.playerId].kick.mode === 'ground' &&
                 !spike;
-            // 세트·서브 모두 접촉 뒤 공 속도를 덮어쓰지 않는다(v0.31.0~). 사람·AI가 같은 발 계획(physics _predictReceivePass)과 접촉 물리로 공을 보낸다.
+            // 세트·지상 서브는 접촉 뒤 공 속도를 덮어쓰지 않는다(v0.31.0~). 사람·AI가 같은 발 계획(physics _predictReceivePass)과 접촉 물리로 공을 보낸다(점프 서브만 physics _assistServe가 보정한다).
             const intent = this.inputs[event.playerId]?.intent;
             this.state.play = {
                 team: event.team,

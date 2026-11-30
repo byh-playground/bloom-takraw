@@ -2685,7 +2685,7 @@ class TakrawPhysics {
             1,
         );
         const flightMs = serve.weakFlightMs + (serve.strongFlightMs - serve.weakFlightMs) * power;
-        // hit: 이 계획의 발이 이미 공을 보냈다(_assistServe는 한 번만 한다).
+        // hit: 서브의 첫 터치가 이미 나왔다(_assistServe는 첫 터치에만 한다, _emitTouches).
         return { x: target.x, power, flight: flightMs / 1000, hit: false };
     }
 
@@ -5232,6 +5232,9 @@ class TakrawPhysics {
                 const block = this._blockReturn(p, other.part, position, before);
                 if (block) this._deflectBlockedBall(p, block, position);
                 else this._assistServe(p, other.part, position);
+                // 서브의 첫 터치가 어디였든 보정은 여기서 끝난다. 몸에 먼저 맞은 뒤 같은 발차기가 다시 닿아도 랠리 접촉이다.
+                for (const q of this.players)
+                    if (q.kick.airPlan?.serve) q.kick.airPlan.serve.hit = true;
                 events.push({
                     type: 'touch',
                     playerId: p.id,
@@ -5259,7 +5262,6 @@ class TakrawPhysics {
             serve = plan?.serve,
             side = p.kick.side;
         if (!serve || serve.hit || (part !== 'foot' + side && part !== 'lowerLeg' + side)) return;
-        serve.hit = true;
         const velocity = this.ball.linvel(),
             wanted = this._airServeSwing(p, position, plan.axis, serve);
         const assist = this.settings.airKick.serve.assist;

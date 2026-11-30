@@ -166,6 +166,31 @@ class TakrawMatchHud {
         document.getElementById('timing-badge').hidden = true;
     }
 
+    /** 매치 포인트·듀스는 점수판 가운데에 짧게 띄우고, 매치 포인트인 팀의 점수를 켠다. 팀 이름·점수가 든 긴 문장은 읽기 도구에 준다. */
+    updateMatchStatus(hud, scoring) {
+        const status = takrawMatchStatus(hud, TAKRAW_CONFIG.rules),
+            banner = document.getElementById('match-banner');
+        const teams = scoring ? status.matchPointTeams : [];
+        const teamName = (team) => document.getElementById(`team-label-${team}`).textContent;
+        const [label, full] = teams.length
+            ? [
+                  UI.matchPointShort(),
+                  teams.length === 2
+                      ? UI.bothMatchPoint()
+                      : UI.matchPoint({ team: teamName(teams[0]) }),
+              ]
+            : scoring && status.deuce
+              ? [UI.deuceShort(), UI.deuce({ a: hud.score[0], b: hud.score[1] })]
+              : ['', ''];
+        this.text('match-banner-label', label);
+        this.text('match-banner-full', full);
+        banner.hidden = !label;
+        for (const team of [0, 1])
+            document
+                .getElementById(`score-${team}`)
+                .classList.toggle('is-match-point', teams.includes(team));
+    }
+
     update(hud, mode) {
         const policy = TAKRAW_MODE_POLICY[mode],
             flags = TAKRAW_MODES[mode];
@@ -220,17 +245,7 @@ class TakrawMatchHud {
         }
         this.updateTeamColors(hud, mode);
         this.text('selected-state', hud.selectedState || UI.stateReady());
-        const status = takrawMatchStatus(hud, TAKRAW_CONFIG.rules),
-            banner = document.getElementById('match-banner');
-        const teamName = (team) => document.getElementById(`team-label-${team}`).textContent;
-        banner.textContent = status.matchPointTeams.length
-            ? status.matchPointTeams.length === 2
-                ? UI.bothMatchPoint()
-                : UI.matchPoint({ team: teamName(status.matchPointTeams[0]) })
-            : status.deuce
-              ? UI.deuce({ a: hud.score[0], b: hud.score[1] })
-              : '';
-        banner.hidden = !(flags?.scoring ?? true) || !banner.textContent;
+        this.updateMatchStatus(hud, flags?.scoring ?? true);
         document.getElementById('jump-light').classList.toggle('held', !!hud.jumpHeld);
         document.getElementById('kick-light').classList.toggle('held', !!hud.kickHeld);
         const meter = document.getElementById('toss-meter');

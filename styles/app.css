@@ -3856,19 +3856,33 @@ body[data-mode='training'] .player-panel {
         0 20%
     );
 }
-.match-banner {
-    position: absolute;
-    top: 178px;
-    left: 50%;
-    transform: translateX(-50%);
-    z-index: 5;
-    padding: 10px 20px;
+/* 매치 포인트·듀스: 코트를 가리지 않게 점수판 가운데의 모드 이름 자리에 띄운다. */
+.score-middle > .match-banner {
+    padding: 2px 9px;
     border-radius: 999px;
-    background: #fff5d5;
-    color: #6d4c16;
+    background: #ffd25a;
+    color: #5a3d08;
+    font-size: 11px;
     font-weight: 800;
     white-space: nowrap;
-    box-shadow: 0 4px 18px #193d3520;
+}
+/* 화면에는 안 보이고 읽기 도구만 읽는다. */
+.match-banner-full {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+.score-middle:has(> .match-banner:not([hidden])) > #match-type {
+    display: none;
+}
+.score-number.is-match-point {
+    padding: 0 8px;
+    border-radius: 10px;
+    background: #ffd25a;
+    color: #5a3d08;
 }
 .match-banner[hidden] {
     display: none;
@@ -3903,13 +3917,6 @@ body .end-actions strong {
     opacity: 0.48;
     cursor: default;
 }
-@media (max-width: 600px) {
-    .match-banner {
-        top: 225px;
-        padding: 8px 14px;
-        font-size: 12px;
-    }
-}
 /* 좁은 화면에서도 조작 영역과 경기 화면의 상단 여백을 지킨다. */
 @media (max-width: 600px) {
     body button {
@@ -3919,15 +3926,6 @@ body .end-actions strong {
     body .icon-button {
         width: 44px;
         height: 44px;
-    }
-    body .match-banner {
-        top: calc(132px + env(safe-area-inset-top));
-        max-width: calc(100% - 32px);
-        white-space: normal;
-        text-align: center;
-    }
-    #match-banner:not([hidden]) ~ .rally-strip {
-        visibility: hidden;
     }
     body .end-actions {
         display: grid;

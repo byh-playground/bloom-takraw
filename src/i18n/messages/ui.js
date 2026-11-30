@@ -34,6 +34,8 @@ const UI = LOCALE.messages({
     attacker: SHARED.attacker,
     stateReady: SHARED.stateReady,
     bothMatchPoint: { ko: '양 팀 매치 포인트', en: 'Match point for both' },
+    matchPointShort: { ko: '매치 포인트', en: 'Match point' },
+    deuceShort: { ko: '듀스', en: 'Deuce' },
     matchPoint: {
         ko: ({ team }) => `${team} 매치 포인트`,
         en: ({ team }) => `Match point · ${team}`,

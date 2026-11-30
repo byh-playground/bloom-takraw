@@ -1122,11 +1122,10 @@ class TakrawView {
 
     /** 점프서브 점프 순간에 공 위에 '지금 점프'를 띄운다. 글자 요소는 처음 쓸 때 한 번 만든다. */
     updateServeCue(viewData, context) {
-        // 던진 서브 공이 떠 있는 동안은 가운데 위 안내 상자가 공과 고리를 가려서 숨긴다(styles .serve-tossed).
-        const state = viewData.state;
+        // 내 점프서브 공이 떠 있는 동안은 가운데 위 안내 상자가 공과 고리를 가려서 숨긴다(styles .serve-tossed).
         this.canvas.parentElement?.classList.toggle(
             'serve-tossed',
-            state?.serveToss?.stage === 'thrown' && state.lastTouch < 0 && !context.replay,
+            Boolean(viewData.jumpServeInAir?.[this.cameraRig.team]) && !context.replay,
         );
         const cue = viewData.serveCue?.[this.cameraRig.team],
             point = cue?.ready && !context.replay ? this.ballScreen() : null;

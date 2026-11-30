@@ -1069,18 +1069,22 @@ class TakrawGame {
         );
     }
 
+    /** 사람의 점프서브 공이 첫 타격 전에 떠 있는가. */
+    jumpServeInAir(team) {
+        return (
+            this.state.phase === 'rally' &&
+            this.state.serveToss?.stage === 'thrown' &&
+            this.humanServes(team) &&
+            this.isJumpServe(team)
+        );
+    }
+
     /**
      * 사람의 점프서브에서 언제 점프할지. 던진 공이 꼭대기에 닿기 직전 visual.serveCue.windowMs 안(ready)이 점프할 때다.
      * timeToApex(초)는 꼭대기를 지나면 음수다. 던진 서브가 아니거나 이미 점프했으면 null.
      */
     serveCue(team) {
-        if (
-            this.state.phase !== 'rally' ||
-            this.state.serveToss?.stage !== 'thrown' ||
-            !this.humanServes(team) ||
-            !this.isJumpServe(team)
-        )
-            return null;
+        if (!this.jumpServeInAir(team)) return null;
         const player = this.physics.players[this.state.selected[team]];
         if (player.jump.active) return null;
         const timeToApex = this.physics.ball.linvel().y / Math.abs(this.physics.settings.gravity);
@@ -2373,6 +2377,7 @@ class TakrawGame {
             revision: this.revision,
             attackGuides,
             serveCue: [this.serveCue(0), this.serveCue(1)],
+            jumpServeInAir: [this.jumpServeInAir(0), this.jumpServeInAir(1)],
             receiveGuides: this.getReceiveGuides(),
             training: this.getTrainingFacts(attackGuides[0]),
             teamNames: [...this.teamNames],

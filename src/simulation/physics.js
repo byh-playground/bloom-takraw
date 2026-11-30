@@ -2331,15 +2331,14 @@ class TakrawPhysics {
         rotation.previous = { ...root.rotation() };
         const axis = rotation.axis;
         bodyTurnAdvance(turn, this.time + dt);
-        rotation.target = turn.angle;
         const limits = this._airTurnLimits(response);
         const speed = this._clamp(
-            turn.rate + settings.rootGain * (rotation.target - rotation.angle),
+            turn.rate + settings.rootGain * (turn.angle - rotation.angle),
             -limits.rate,
             limits.rate,
         );
         const desired = this._qmul(
-            { ...this._mul(axis, Math.sin(rotation.target / 2)), w: Math.cos(rotation.target / 2) },
+            { ...this._mul(axis, Math.sin(turn.angle / 2)), w: Math.cos(turn.angle / 2) },
             rotation.start,
         );
         const bodies = [
@@ -2690,7 +2689,7 @@ class TakrawPhysics {
     }
 
     /** 서브 목표까지 flight초에 닿는 포물선의 속도. 좌우 방향은 발차기의 공격 평면(heading)이 정한다. */
-    _airServeSwing(p, impact, heading, serve) {
+    _airServeSwing(impact, heading, serve) {
         const s = this.settings;
         // heading.x의 부호는 toward와 같아 forward는 양수다.
         const forward = (serve.x - impact.x) / serve.flight / heading.x;
@@ -2739,7 +2738,7 @@ class TakrawPhysics {
         // 평면이 코트 정면이 아니면 공도 그 평면을 따라 나간다.
         const serve = p.kick.airPlan?.serve;
         const swing = serve
-            ? this._airServeSwing(p, impact, heading, serve)
+            ? this._airServeSwing(impact, heading, serve)
             : {
                   x: heading.x * forwardSpeed,
                   y: Math.min(kick.speed, verticalSpeed),
@@ -2910,7 +2909,7 @@ class TakrawPhysics {
         const path = this._airPrepPath(plan, leg, aim, geometry, terminal, dt);
         this._airStrokePath(plan, aim, geometry, terminal, path);
         const limit = this._limitAirReach(p, plan, leg, geometry, path, dt);
-        return this._recordAirPlan(p, plan, aim.contact, geometry, path, limit);
+        return this._recordAirPlan(plan, aim.contact, geometry, path, limit);
     }
 
     /** 공격 평면의 축: 팀 방향(toward)과 접촉점의 옆 치우침(lateral, 상한 있음). */
@@ -3035,7 +3034,6 @@ class TakrawPhysics {
                 start: this._qmul(unrotate, root.rotation()),
                 angle: initialAngle,
                 previous: { ...root.rotation() },
-                target: initialAngle,
             },
             body: this._airBodyTurn(p, pose, rotationAxis, remaining, response),
             response,
@@ -3199,7 +3197,7 @@ class TakrawPhysics {
      * 남은 시간 안에 구동 한계(모터 최대 토크·발-골반 힘·발 속도 한계)로 못 내면 legPlanSolve가 속도를 줄여 낼 수 있는 값을 준다.
      * 스트로크에 들어서면(plan.strokeContact) 그때 값을 고정한다.
      */
-    _airPlannedClosing(p, plan, leg, aim, desiredContact, incomingAtImpact) {
+    _airPlannedClosing(p, plan, aim, desiredContact, incomingAtImpact) {
         if (plan.plannedClosing !== undefined) return plan.plannedClosing;
         const suffix = p.kick.side,
             contact = aim.contact;
@@ -3213,7 +3211,7 @@ class TakrawPhysics {
         // 구동은 공중 차기가 실제로 거는 것이다(계획 전용 값 없음): 엉덩이 모터는 꺼져 있어(_driveJointKick의 공중 엉덩이) 엉덩이는 발-골반 힘 airKick.force가
         // 맡고, 발 속도 한계는 접촉 속도 상한이며, 몸과 다리가 같이 떨어져 중력은 걸리지 않는다. 지상의 엉덩이 모터 최대 토크를 쓰면 낼 수 있는 접촉을
         // 못 낸다고 잘못 판정한다(접촉 직전 걸음의 40~50%).
-        const model = this._legPlanModel(p, suffix, p.root.rotation(), plan.response ?? 1, {
+        const model = this._legPlanModel(p, suffix, p.root.rotation(), plan.response, {
             force: this.settings.airKick.force,
             hipTorque: 0,
             maxFootSpeed: this.settings.airKick.contact.maxSpeed,
@@ -3272,7 +3270,7 @@ class TakrawPhysics {
             kick.contact.minClosingSpeed,
             Math.min(
                 wantedClosing,
-                this._airPlannedClosing(p, plan, leg, aim, desiredContact, incomingAtImpact),
+                this._airPlannedClosing(p, plan, aim, desiredContact, incomingAtImpact),
             ),
         );
         return { contactPose, ankleOffset, desiredContact, correction, closingSpeed };
@@ -3527,7 +3525,7 @@ class TakrawPhysics {
      * 이번 물리 걸음 결과를 동작·계획에 기록하고 발 목표를 돌려준다. 공으로 다가가는 속도는 마지막 스트로크(_airStrokePath)의 시계 하나가 정한다
      * (v0.29.0. 그전에는 공이 발등 앞 2r + clearance 안에 들면 발등 밀기가 법선 힘을 바꿔 계획 시계보다 먼저 휘둘렀다).
      */
-    _recordAirPlan(p, plan, contact, geometry, path, limit) {
+    _recordAirPlan(plan, contact, geometry, path, limit) {
         const motion = plan.motion;
         const { correction } = geometry;
         const { ankle, reach, contactDistance } = limit;
@@ -5263,7 +5261,7 @@ class TakrawPhysics {
             side = p.kick.side;
         if (!serve || serve.hit || (part !== 'foot' + side && part !== 'lowerLeg' + side)) return;
         const velocity = this.ball.linvel(),
-            wanted = this._airServeSwing(p, position, plan.axis, serve);
+            wanted = this._airServeSwing(position, plan.axis, serve);
         const assist = this.settings.airKick.serve.assist;
         this.ball.setLinvel(
             this._add(velocity, this._mul(this._sub(wanted, velocity), assist)),

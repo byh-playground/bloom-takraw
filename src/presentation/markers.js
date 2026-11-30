@@ -293,7 +293,8 @@ class TakrawMarkers {
         const settings = this.view.config.visual.serveCue,
             { colors, opacity } = this.attack,
             o = this.object;
-        const left = Math.max(0, cue.timeToApex * 1000 - settings.windowMs) / settings.leadMs;
+        const { serveJumpWindowMs } = this.view.config.timing;
+        const left = Math.max(0, cue.timeToApex * 1000 - serveJumpWindowMs) / settings.leadMs;
         const radius = cue.ready
             ? settings.minRadius
             : settings.minRadius + (settings.maxRadius - settings.minRadius) * Math.min(1, left);

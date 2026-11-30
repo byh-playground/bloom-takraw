@@ -1,7 +1,11 @@
 import { PresentationEventQueue } from '@bloom-gamekit/presentation-events';
 import { TAKRAW_CONFIG } from '../config/game.js';
 import { TAKRAW_MODE_POLICY, TAKRAW_RUNTIME } from '../config/runtime.js';
-import { impactStyleKey, takrawContactKind } from '../presentation/impact.js';
+import {
+    impactStyleKey,
+    takrawContactKind,
+    takrawImpactLifetimeMs,
+} from '../presentation/impact.js';
 import { TakrawRumble } from '../presentation/rumble.js';
 import { winningSpikeScore } from '../presentation/score-motion.js';
 import { takrawMatchStatus } from '../presentation/match-status.js';
@@ -20,11 +24,7 @@ function contactDuration(payload) {
     const { duration, badge } = TAKRAW_RUNTIME.feedback;
     const { visual } = TAKRAW_CONFIG,
         impact = visual.impact.styles[impactStyleKey(visual.impact.styles, payload)];
-    const hitstop = visual.impact.spikeHitstop;
-    const effect = Math.max(
-        (impact.hold + impact.life * Math.sqrt(visual.impact.intensity.max)) * 1000,
-        payload.spike ? hitstop.holdMs + hitstop.recoveryMs : 0,
-    );
+    const effect = takrawImpactLifetimeMs(visual.impact, payload);
     if (!payload.timing && !payload.spike) return Math.max(duration, effect);
     return Math.max(
         duration,

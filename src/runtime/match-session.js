@@ -645,7 +645,7 @@ class MatchSession {
                     (!flags.waitsForPeers || this.session.players.length === 2) &&
                     (!policy.holdsSimulation || (!this.paused && !this.highlight.active)),
                 ),
-            onAdvance: (result, submission, tickTimeMs) => {
+            onAdvance: (_result, _submission, tickTimeMs) => {
                 this.feed.capture(this.latestView, tickTimeMs);
                 this.events.confirm(this.session);
                 this.observeMatchResult();

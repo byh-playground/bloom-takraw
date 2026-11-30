@@ -296,8 +296,7 @@ class TakrawMarkers {
         const left = Math.max(0, cue.timeToApex * 1000 - settings.windowMs) / settings.leadMs;
         const radius = cue.ready
             ? settings.minRadius
-            : settings.minRadius +
-              (settings.maxRadius - settings.minRadius) * Math.min(1, left);
+            : settings.minRadius + (settings.maxRadius - settings.minRadius) * Math.min(1, left);
         // 멀리서도 읽히게 화면에서 최소 크기를 지킨다.
         const size = Math.max(radius, 14 * this.pixelSize(ball.position));
         o.position.copy(ball.position);

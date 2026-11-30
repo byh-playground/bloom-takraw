@@ -1083,8 +1083,7 @@ class TakrawGame {
             return null;
         const player = this.physics.players[this.state.selected[team]];
         if (player.jump.active) return null;
-        const timeToApex =
-            this.physics.ball.linvel().y / Math.abs(this.physics.settings.gravity);
+        const timeToApex = this.physics.ball.linvel().y / Math.abs(this.physics.settings.gravity);
         const window = this.config.visual.serveCue.windowMs / 1000;
         return {
             playerId: player.id,
@@ -2011,16 +2010,16 @@ class TakrawGame {
                       ? 'jump'
                       : 'position'
                   : preholdWindow && !preheld
-                  ? 'kick'
-                  : !inPosition || (!settled && !braking)
-                    ? 'position'
-                    : braking
-                      ? 'brake'
-                      : jumpWindow
-                        ? 'jump'
-                        : preholdWindow
-                          ? 'kick'
-                          : 'position';
+                    ? 'kick'
+                    : !inPosition || (!settled && !braking)
+                      ? 'position'
+                      : braking
+                        ? 'brake'
+                        : jumpWindow
+                          ? 'jump'
+                          : preholdWindow
+                            ? 'kick'
+                            : 'position';
             return {
                 playerId: player.id,
                 contact: { x: point.x, y: point.y, z: point.z },

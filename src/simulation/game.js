@@ -1797,7 +1797,8 @@ class TakrawGame {
                     this.serveJumpError(team) ?? this.timingJudge.jumpError(guide),
                     this.state.time,
                 );
-            if (input.kickPressed)
+            // 점프서브의 발차기를 누른 시점은 세기 선택이라 타이밍 등급에 넣지 않는다(등급은 점프 시점만 본다).
+            if (input.kickPressed && !this.jumpServeInAir(team))
                 this.timingJudge.record(
                     this.state.timing,
                     team,

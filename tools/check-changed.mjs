@@ -32,6 +32,7 @@ function check(command, args) {
         { stdio: 'inherit' },
     );
 }
+execFileSync(process.execPath, ['tools/boot-smoke.mjs'], { stdio: 'inherit', timeout: 150000 });
 if (prettier.length) check('prettier', ['--check', '--ignore-unknown', ...prettier]);
 if (eslint.length) check('eslint', ['--no-warn-ignored', ...eslint]);
 execFileSync(process.execPath, ['scripts/check.cjs'], { stdio: 'inherit' });

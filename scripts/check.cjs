@@ -13,7 +13,7 @@ function requireCondition(value, message) {
 const pageSource = fs.readFileSync(path.join(root, 'src/i18n/messages/page.js'), 'utf8');
 const pageTable = pageSource.match(/const PAGE = LOCALE\.messages\(\{([\s\S]*?)\n\}\);/);
 requireCondition(pageTable, 'PAGE translation table not found');
-const pageKeys = new Set([...pageTable[1].matchAll(/^    (\w+):/gm)].map((match) => match[1]));
+const pageKeys = new Set([...pageTable[1].matchAll(/^ {4}(\w+):/gm)].map((match) => match[1]));
 for (const match of html.matchAll(/\bdata-i18n(?:-[\w-]+)?="([^"]+)"/g)) {
     requireCondition(pageKeys.has(match[1]), `Missing PAGE translation: ${match[1]}`);
 }

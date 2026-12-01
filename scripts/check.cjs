@@ -9,6 +9,10 @@ const lock = JSON.parse(fs.readFileSync(path.join(root, 'gamekit.lock.json')));
 function requireCondition(value, message) {
     if (!value) throw Error(message);
 }
+execFileSync(process.execPath, [path.join(root, 'scripts/check-page-i18n.cjs')], {
+    cwd: root,
+    stdio: 'inherit',
+});
 const used = new Set();
 for (const directory of ['src', 'scripts', 'tests']) {
     for (const name of fs.readdirSync(path.join(root, directory), { recursive: true })) {

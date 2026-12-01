@@ -34,4 +34,5 @@ function check(command, args) {
 }
 if (prettier.length) check('prettier', ['--check', '--ignore-unknown', ...prettier]);
 if (eslint.length) check('eslint', ['--no-warn-ignored', ...eslint]);
+execFileSync(process.execPath, ['scripts/check-page-i18n.cjs'], { stdio: 'inherit' });
 console.log('Changed files: ' + changed.length);

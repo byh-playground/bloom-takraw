@@ -1,5 +1,7 @@
 # 모듈과 소유권
 
+훈련 UX: 홈의 조작 연습 바로가기는 기존 `start('training')` 경로를 사용한다. 훈련의 레슨·속도·모션 정보는 `training-options`에서 펼치며 새 경기 진입 시 접힌다. `training-coach.js`의 `inputCue`는 기존 안내 분기에서 생성하는 표시 전용 값으로, 누를 때인 점프 또는 발차기만 강조하고 대기·유지·실제 타격 단계에서는 별도 입력을 만들지 않는다. `touch-controls.js`와 `match-hud.js`는 이 값을 읽으며 물리·입력 인코딩·롤백 계약은 변경하지 않는다.
+
 `index.html`은 `styles/app.css`와 `src/main.js`를 로드합니다. main은 로딩 표시 후 runtime을 가져오므로 로컬/CDN 모듈 실패도 화면에서 안내합니다. runtime은 GameKit 공개 API를 직접 import하며 세션·입력·표현 수명주기를 연결합니다. 공통 API를 재집계하는 wrapper는 없습니다.
 
 | GameKit 소유 모듈   | 사용하는 공개 API                                                                                       | 게임에서 제공하는 부분                                                                                                                          |

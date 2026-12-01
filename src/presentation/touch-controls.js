@@ -20,6 +20,7 @@ class TakrawTouchControls {
         this.node = document.getElementById('touch-controls');
         this.pad = document.getElementById('move-pad');
         this.thumb = document.getElementById('move-thumb');
+        this.buttons = [...this.node.querySelectorAll('[data-touch]')];
         this.kick = this.node.querySelector('.touch-kick');
         this.mark = this.kick.querySelector('.kick-mark');
         this.pointer = null;
@@ -196,6 +197,12 @@ class TakrawTouchControls {
                     'is-down',
                     button.dataset.touch === 'jump' ? !!hud.jumpHeld : !!hud.kickHeld,
                 );
+        // 연습 coach의 행동 예고만 표시한다. 입력·판정은 기존 경로 그대로다.
+        for (const button of this.buttons)
+            button.classList.toggle(
+                'is-cued',
+                !showcase && hud.training?.inputCue === button.dataset.touch,
+            );
         const kickButton = this.kick,
             label = hud.tossReady ? UI.tossThrow() : UI.kick();
         if (kickButton.dataset.label !== label) {

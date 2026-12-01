@@ -34,6 +34,7 @@ function takrawTrainingCoach(facts, { maxLead }) {
         estimated: t.estimated,
         result: t.result,
         stage: 'set',
+        inputCue: null,
         cue: message('cueWaitSet'),
         detail: message('detailWaitSet'),
         tone: 'neutral',
@@ -103,6 +104,7 @@ function takrawTrainingCoach(facts, { maxLead }) {
         return {
             ...base,
             stage: 'kick',
+            inputCue: !wait && !t.kickHeld ? 'kick' : null,
             cue: message(wait ? 'cueRise' : t.kickHeld ? 'cueHoldKick' : 'cueKickNow'),
             detail: message(wait ? 'detailWaitKick' : 'detailPressKick', { jump }),
             tone: wait ? 'neutral' : 'ready',
@@ -124,6 +126,7 @@ function takrawTrainingCoach(facts, { maxLead }) {
         return {
             ...base,
             stage: 'kick',
+            inputCue: t.kickHeld ? null : 'kick',
             cue: message(t.kickHeld ? 'cueKeepRaised' : 'cuePressFirst'),
             detail: message('detailPrehold'),
             tone: 'ready',
@@ -152,6 +155,7 @@ function takrawTrainingCoach(facts, { maxLead }) {
         return {
             ...base,
             stage: 'jump',
+            inputCue: 'jump',
             cue: message('cueJumpNow'),
             detail: message('detailJumpNow', {
                 downward: prehold,

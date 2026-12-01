@@ -168,6 +168,7 @@ class TakrawUI {
         click('start-watch', () => this.start('watch'));
         click('open-campaign', () => this.navigate('campaign'));
         click('start-training', () => this.start('training'));
+        click('quick-training', () => this.start('training'));
         click('open-network', () => {
             this.callbacks.onStart?.('online');
             this.navigate('network');
@@ -305,6 +306,7 @@ class TakrawUI {
     }
 
     showGame(mode) {
+        if (!this.inGame || this.mode !== mode) this.training.closeOptions();
         this.inGame = true;
         this.mode = mode;
         this.hideDialog(true);

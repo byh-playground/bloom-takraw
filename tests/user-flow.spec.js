@@ -54,9 +54,12 @@ test('클럽 저장·플레이·친구 입장·연결 복구·퇴장', async ({}
     await Promise.all(pages.map(async page => { await page.locator('#open-start').click(); await page.locator('#start-match').click(); }));
     await Promise.all(pages.map(page => expect(page.locator('#rally-status')).not.toHaveText('')));
     await Promise.all(pages.map(quit));
-    await host.locator('#open-start').click(); await host.locator('#start-training').click();
+    await host.locator('#quick-training').click();
+    await expect(host.locator('#training-options')).not.toHaveAttribute('open', '');
+    await host.locator('#training-options summary').click();
     await host.locator('#training-lesson').selectOption('scissors');
     await expect(host.locator('#training-lesson')).toHaveValue('scissors');
+    await host.locator('#training-options summary').click();
     await expect(host.locator('#training-stage')).not.toHaveText('');
     await quit(host);
 

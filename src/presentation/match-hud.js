@@ -246,8 +246,11 @@ class TakrawMatchHud {
         this.updateTeamColors(hud, mode);
         this.text('selected-state', hud.selectedState || UI.stateReady());
         this.updateMatchStatus(hud, flags?.scoring ?? true);
-        document.getElementById('jump-light').classList.toggle('held', !!hud.jumpHeld);
-        document.getElementById('kick-light').classList.toggle('held', !!hud.kickHeld);
+        for (const action of ['jump', 'kick']) {
+            const light = document.getElementById(`${action}-light`);
+            light.classList.toggle('held', !!hud[`${action}Held`]);
+            light.classList.toggle('is-cued', hud.training?.inputCue === action);
+        }
         const meter = document.getElementById('toss-meter');
         meter.hidden = !hud.tossReady;
         meter.querySelector('i').style.width = `${Math.round(100 * (hud.tossCharge || 0))}%`;

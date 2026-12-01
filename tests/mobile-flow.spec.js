@@ -92,10 +92,13 @@ test('터치로 시작·이동·점프·킥 → 메뉴 → 회전·연습 → �
     evidence.replay = await replaySession(page);
     expect(evidence.replay.length === 1 && evidence.replay[0].same && evidence.replay[0].inputChangeBytes > 8).toBeTruthy();
     await page.locator('#pause-button').tap(); await page.locator('[data-dialog-action="quit"]').tap();
-    await page.locator('#open-start').tap(); await page.locator('#start-training').tap();
+    await page.locator('#quick-training').tap();
+    await expect(page.locator('#training-options')).not.toHaveAttribute('open', '');
+    await page.locator('#training-options summary').tap();
     await expect(page.locator('#training-lesson option')).toHaveCount(5);
     await page.locator('#training-lesson').selectOption('scissors');
     await page.waitForFunction(() => window.__takraw.game.state.training?.lesson === 'scissors');
+    await page.locator('#training-options summary').tap();
     // Watch actual unattended feeds: a usable set stays on our court until
     // the player attacks. Observe whole attempts, not just one upward sample.
     await page.evaluate(() => {
@@ -127,11 +130,11 @@ test('터치로 시작·이동·점프·킥 → 메뉴 → 회전·연습 → �
     }
     expect(evidence.trainingFeeds.every(feed => feed.foot && feed.set && !feed.crossed && feed.peak >= 3.3)).toBeTruthy();
     await expect(page.locator('#training-sequence')).not.toContainText('좌클');
-    await layout('844×390 연습', [...controls, '#training-lesson', '#training-reset']);
+    await layout('844×390 연습', [...controls, '#training-options summary', '#training-reset']);
     await page.screenshot({ path: testInfo.outputPath('mobile-training-landscape.png') });
     await page.locator('#training-reset').tap();
     await page.setViewportSize({ width: 390, height: 568 });
-    await layout('390×568 연습', [...controls, '#training-lesson', '#training-reset']);
+    await layout('390×568 연습', [...controls, '#training-options summary', '#training-reset']);
     await page.screenshot({ path: testInfo.outputPath('mobile-training-short.png') });
     evidence.stages.push('팝업·화면 회전 입력 해제, 가로·짧은 세로 연습 선택과 재시도');
     await page.locator('#pause-button').tap(); await page.locator('[data-dialog-action="quit"]').tap();

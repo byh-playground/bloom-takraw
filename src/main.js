@@ -10,8 +10,8 @@ try {
         import('./i18n/locale.js'),
         import('./i18n/messages/page.js'),
     ]);
-    LOCALE.applyPage(document, PAGE);
     boot = BOOT;
+    LOCALE.applyPage(document, PAGE);
     message.textContent = boot.loading();
     const { bootTakraw } = await import('./runtime.js');
     await bootTakraw();

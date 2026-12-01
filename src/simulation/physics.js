@@ -4366,13 +4366,9 @@ class TakrawPhysics {
                 Math.abs(this._rotate(rotation, this._v(0, 0, 1)).y) * half.z;
             const gap = position.y - extent;
             const radius = Math.hypot(half.x, half.y, half.z);
-            const closing = Math.max(
-                0,
-                -velocity.y + Math.hypot(angular.x, angular.z) * radius,
-            );
+            const closing = Math.max(0, -velocity.y + Math.hypot(angular.x, angular.z) * radius);
             const clearance = Math.max(0, this.settings.drive.gait.footHeight - half.y);
-            const travel =
-                closing * horizon + 0.5 * this.settings.gravity * horizon * horizon;
+            const travel = closing * horizon + 0.5 * this.settings.gravity * horizon * horizon;
             if (gap > travel + clearance) continue;
 
             const collider = this.world.getCollider(foot.colliderHandle),

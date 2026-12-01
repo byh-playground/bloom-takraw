@@ -18,75 +18,61 @@ try {
         const { TakrawGame } = await import('/src/simulation/game.js');
         await RAPIER.init();
         const time = deterministic.tickTime({tickRate: config.simulation.tickRate});
-        const cases = [['watch',2132,85],['watch',1252,161],['watch',1,506],['watch',365,546]];
         const start = performance.now();
         const rounded = (x) => Math.round(x * 1000) / 1000;
         const vec = (v) => [v.x,v.y,v.z].map(rounded);
-        for (const [mode, seed, limit] of cases) {
+        const cases = [];
+        for (const seed of [2132,1252,1,365]) for (const variant of ['hard','off','soft']) cases.push({mode:'watch',seed,limit:({2132:90,1252:165,1:510,365:550})[seed],variant,at:({2132:68,1252:150,1:494,365:534})[seed]});
+        for (const variant of ['hard','off','soft']) for (const [mode,seed,limit] of [['training',7,360],['watch',2132,600],['watch',1252,700],['watch',365,700]]) cases.push({mode,seed,limit,variant,at:0});
+        for (const item of cases) {
+            const {mode,seed,limit,variant,at} = item;
             const game = new TakrawGame({RAPIER,config,deterministic,time});
             game.reset(mode,undefined,seed);
             const phy = game.physics;
             const step = phy.step.bind(phy);
-            const history = new Map();
-            const records = {};
-            let events = [];
-            let tick = 0;
-            function sample(p, input) {
-                return {tick, phase:game.state.phase,rally:game.state.rally,
-                    root:vec(p.root.translation()),rv:vec(p.root.linvel()),com:vec(phy._bodyVelocity(p)),
-                    jump:p.jump.active,grounded:p.grounded,age:rounded(p.jump.time),support:rounded(p.supportAge),
-                    kick:p.kick.mode,receive:p.receive?.mode || null, held:!!input?.jump, press:!!input?.jumpPressed,
-                    movement:[rounded(input?.x || 0),rounded(input?.z || 0)], legs:[p.legs.L.scale,p.legs.R.scale].map(rounded),
-                    ai:game.ai[p.id].brain.mode,ball:vec(phy.ball.translation())};
-            }
-            const targetTick = {2132:68,1252:150,1:494,365:534}[seed];
-            const targetId = seed===2132?1:4;
-            const p = phy.players[targetId];
-            const world = phy.world;
-            const worldStep = world.step.bind(world);
-            let sub = 0;
-            function inspectContacts() {
-                const contacts = [];
-                for (const part of p.parts) {
-                    const collider = world.getCollider(part.colliderHandle);
-                    world.contactPairsWith(collider, (other) => {
-                        const meta = phy.colliderMeta.get(other.handle);
-                        world.contactPair(collider, other, (m, flipped) => {
-                            let impulse = 0;
-                            let maxDepth = 0;
-                            for (let i=0;i<m.numContacts();i++) {
-                                impulse += Math.abs(m.contactImpulse(i));
-                                maxDepth = Math.min(maxDepth,m.contactDist(i));
-                            }
-                            if (impulse>0.1 || maxDepth< -0.03) contacts.push({part:part.name,other:meta,impulse:rounded(impulse),depth:rounded(maxDepth),normal:vec(m.normal()),flipped});
-                        });
-                    });
+            const max={up:0, height:0, part:0, horizontal:0, footBelow:0,jumpHeight:0,ballSpeed:0};
+            let tick=0, touches=0, sets=0, jumpStarts=0;
+            let lastJump=new Set();
+            const alter=()=>{
+                for(const p of phy.players) for(const part of p.parts) {
+                    if(!/^(foot|lowerLeg)/.test(part.name))continue;
+                    if(variant==='hard')continue;
+                    part.body.enableCcd(false);
+                    if(variant==='soft')part.body.setSoftCcdPrediction(0.15);
                 }
-                return contacts.sort((a,b)=>b.impulse-a.impulse).slice(0,12);
-            }
-            world.step = (...args) => {
-                const at = tick === targetTick;
-                const before = at ? {com:vec(phy._bodyVelocity(p)),root:vec(p.root.linvel()),parts:p.parts.map(q=>[q.name,vec(q.body.translation()),vec(q.body.linvel())]),contacts:inspectContacts()} : null;
-                const res = worldStep(...args);
-                if (at) console.log(JSON.stringify({stage:'world',seed,tick,sub,before,after:{com:vec(phy._bodyVelocity(p)),root:vec(p.root.linvel()),parts:p.parts.map(q=>[q.name,vec(q.body.translation()),vec(q.body.linvel())]),contacts:inspectContacts()},players:phy.players.map(q=>({id:q.id,root:vec(q.root.translation()),vel:vec(phy._bodyVelocity(q)),jump:q.jump.active,kick:q.kick.mode})),ball:vec(phy.ball.translation())}));
-                return res;
             };
-            phy.step = (dt, inputs) => {
-                if (tick!==targetTick) return step(dt,inputs);
-                sub++;
-                const before=sample(p,inputs[p.id]);
+            phy.step=(dt,inputs)=>{
+                const before=phy.players.filter(p=>p.role==='setter').map(p=>({id:p.id,com:vec(phy._bodyVelocity(p)),y:p.root.translation().y,jump:p.jump.active}));
                 const res=step(dt,inputs);
-                console.log(JSON.stringify({stage:'whole-step',seed,tick,sub,dt,before,after:sample(p,inputs[p.id])}));
+                const after=phy.players.filter(p=>p.role==='setter').map(p=>({id:p.id,com:vec(phy._bodyVelocity(p)),y:p.root.translation().y,jump:p.jump.active}));
+                for(const p of phy.players){
+                    const v=phy._bodyVelocity(p),height=p.root.translation().y;
+                    if(p.jump.active){max.jumpHeight=Math.max(max.jumpHeight,height);if(!lastJump.has(p.id))jumpStarts++;}
+                    if(p.role==='setter'&&!p.jump.active){
+                        max.up=Math.max(max.up,v.y);
+                        max.height=Math.max(max.height,height);
+                        max.horizontal=Math.max(max.horizontal,Math.hypot(v.x,v.z));
+                        max.part=Math.max(max.part,...p.parts.map(q=>phy._length(q.body.linvel())));
+                    }
+                    for(const part of p.parts)if(part.name.startsWith('foot'))max.footBelow=Math.max(max.footBelow,-part.body.translation().y);
+                }
+                lastJump=new Set(phy.players.filter(p=>p.jump.active).map(p=>p.id));
+                touches+=res.filter(e=>e.type==='touch').length;
+                max.ballSpeed=Math.max(max.ballSpeed,phy._length(phy.ball.linvel()));
+                if(at>0&&tick===at&&Math.max(...after.map(p=>p.com[1]))>0.1) console.log(JSON.stringify({type:'exact',seed,variant,tick,dt,before,after}));
                 return res;
             };
-            for(tick=0;tick<limit;tick++) {
+            let lastAttempt=0;
+            for(tick=0;tick<limit;tick++){
+                if(tick===at)alter();
                 const inputs=mode==='training'?[{playerId:'local',input:new Uint8Array(config.input.size),commands:[]}]:[];
                 game.step({tick,tickRate:time.tickRate,inputs});
-                if(game.state.phase==='finished'||performance.now()-start>110000) break;
+                if(mode==='training'&&game.state.training.setAt!==null&&game.state.training.attempt!==lastAttempt){sets++;lastAttempt=game.state.training.attempt;}
+                if(game.state.phase==='finished'||performance.now()-start>115000)break;
             }
-            console.log(JSON.stringify({mode,seed,ticks:tick}));
+            console.log(JSON.stringify({type:'case',...item,ticks:tick,max:Object.fromEntries(Object.entries(max).map(([k,v])=>[k,rounded(v)])),touches,sets,jumpStarts,score:game.state.score,rally:game.state.rally}));
             game.dispose();
-            if(performance.now()-start>110000) break;
+            if(performance.now()-start>115000)break;
         }
     });
 } finally {

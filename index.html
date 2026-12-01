@@ -91,6 +91,22 @@
                             ><span data-i18n="start"></span></span
                         ><span class="button-arrow" aria-hidden="true">→</span>
                     </button>
+                    <button
+                        id="quick-training"
+                        class="mode-button start-button"
+                        data-start-mode="training"
+                        type="button"
+                    >
+                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                            <circle cx="12" cy="12" r="7"></circle>
+                            <circle cx="12" cy="12" r="3"></circle>
+                            <path d="M12 2v3m0 14v3M2 12h3m14 0h3"></path>
+                        </svg>
+                        <span>
+                            <span data-i18n="quickTraining"></span>
+                            <small data-i18n="quickTrainingHint"></small>
+                        </span>
+                    </button>
                     <button id="open-club" class="mode-button" type="button">
                         <svg viewBox="0 0 24 24" aria-hidden="true">
                             <circle cx="9" cy="7" r="3"></circle>
@@ -314,23 +330,10 @@
                     data-i18n-aria-label="trainingGuide"
                     hidden
                 >
-                    <div class="training-heading">
-                        <span data-i18n="trainingLesson"></span><span id="training-count"></span>
-                    </div>
-                    <label class="training-lessons" for="training-lesson"
-                        ><span data-i18n="lessonLabel"></span
-                        ><select id="training-lesson" data-i18n-aria-label="lessonLabel"></select
-                    ></label>
-                    <label class="training-lessons training-tempo" for="training-tempo"
-                        ><span data-i18n="tempoLabel"></span
-                        ><select id="training-tempo" data-i18n-aria-label="tempoLabel"></select
-                    ></label>
-                    <p id="training-sequence" class="training-sequence"></p>
                     <div id="training-coach" class="training-coach" data-tone="neutral">
                         <span id="training-stage" class="training-stage"></span>
                         <strong id="training-cue" aria-live="polite" aria-atomic="true"></strong>
                         <p id="training-detail"></p>
-                        <p id="training-motion" class="training-motion"></p>
                         <div
                             id="training-timing"
                             class="training-timing"
@@ -347,6 +350,31 @@
                             ><span id="training-successes"></span>
                         </div>
                     </div>
+                    <details id="training-options" class="training-options">
+                        <summary data-i18n="trainingOptions"></summary>
+                        <div class="training-option-fields">
+                            <div class="training-heading">
+                                <span data-i18n="trainingLesson"></span
+                                ><span id="training-count"></span>
+                            </div>
+                            <label class="training-lessons" for="training-lesson"
+                                ><span data-i18n="lessonLabel"></span
+                                ><select
+                                    id="training-lesson"
+                                    data-i18n-aria-label="lessonLabel"
+                                ></select
+                            ></label>
+                            <label class="training-lessons" for="training-tempo"
+                                ><span data-i18n="tempoLabel"></span
+                                ><select
+                                    id="training-tempo"
+                                    data-i18n-aria-label="tempoLabel"
+                                ></select
+                            ></label>
+                            <p id="training-sequence" class="training-sequence"></p>
+                            <p id="training-motion" class="training-motion"></p>
+                        </div>
+                    </details>
                     <button
                         id="training-reset"
                         type="button"

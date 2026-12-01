@@ -75,6 +75,9 @@ const UI = LOCALE.messages({
     },
 
     // 연습
+    quickTraining: { ko: '조작 연습', en: 'Practice controls' },
+    quickTrainingHint: { ko: '이동 · 점프 · 발차기', en: 'Move · jump · kick' },
+    trainingOptions: { ko: '연습 설정', en: 'Practice settings' },
     trainingCount: { ko: ({ count }) => `${count}번째 토스`, en: ({ count }) => `Set ${count}` },
     trainingSuccesses: {
         ko: ({ count }) => `성공 ${count}회`,

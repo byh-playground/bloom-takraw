@@ -31,6 +31,11 @@ class TakrawTrainingPanel {
         listen(tempoSelect, 'change', () => callbacks.onTrainingTempo?.(tempoSelect.value));
     }
 
+    /** 새 경기 진입 시 세부 설정을 접고 현재 행동부터 보인다. */
+    closeOptions() {
+        document.getElementById('training-options').open = false;
+    }
+
     /** 연습 안내 표현값(presentation/training-coach.js가 만든 coach)을 그린다. */
     update(training) {
         // 점프 전에 발을 먼저 올리는 레슨은 발차기 단계에서 남은 시간 대신 점프 안내를 보인다.

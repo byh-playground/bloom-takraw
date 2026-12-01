@@ -3,6 +3,7 @@ import { chromium } from 'playwright';
 import { TAKRAW_INTRO } from '../src/config/intro.js';
 import { captureMetrics, replaySession } from './metrics.js';
 
+// eslint-disable-next-line no-empty-pattern -- Playwright의 첫 fixture 인자는 구조 분해 계약이다.
 test('터치로 시작·이동·점프·킥 → 메뉴 → 회전·연습 → 퇴장', async ({}, testInfo) => {
     const browser = await chromium.launch({
         headless: false,

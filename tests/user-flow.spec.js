@@ -2,6 +2,7 @@ import { test, expect } from 'playwright/test';
 import { chromium } from 'playwright';
 import { captureMetrics, replaySession } from './metrics.js';
 
+// eslint-disable-next-line no-empty-pattern -- Playwright의 첫 fixture 인자는 구조 분해 계약이다.
 test('클럽 저장·플레이·친구 입장·연결 복구·퇴장', async ({}, testInfo) => {
     const url = testInfo.project.use.baseURL;
     const browsers = [],

@@ -4311,6 +4311,7 @@ class TakrawPhysics {
      * 도착 시간은 휘두르기 시작 판정(_strokeDue)과 같은 계산(_receiveArrival)이다.
      * 그래서 일찍 누른 시각도, 기다리다 뗀 시각도 걸음 크기를 바꾸지 않는다.
      * 버튼을 누른 채 공이 멀리 있거나 이미 맞히고 지나간 동안, 도약 뒤 떠 있는 동안은 굵은 걸음이다(v0.26.3).
+     * 새 발-바닥 접촉이 임박한 틱도 정밀 걸음으로 돈다(_footLandingSoon).
      * 물리 상태와 이번 틱 입력만 읽으므로 같은 상태·입력이면 늘 같은 답이다(롤백·리플레이에서 같은 걸음으로 다시 돈다).
      */
     fineStepNeeded(inputs = []) {
@@ -4341,6 +4342,46 @@ class TakrawPhysics {
                       this._kickContactIn(p) <= window)
             )
                 return true;
+        }
+        return this.players.some((p) => this._footLandingSoon(p, tick));
+    }
+
+    /**
+     * 새 발-바닥 접촉이 이번 틱 안에 생길 수 있으면 정밀 물리 걸음으로 돈다.
+     * 발 상자의 회전된 최저 높이와 선속도·각속도의 최대 하강 거리, 중력으로 판단한다.
+     * 이미 솔버 접촉이 있는 발은 평상시 지지로 보고, 기존 접촉만으로 걸음을 잘게 하지 않는다.
+     */
+    _footLandingSoon(p, horizon) {
+        for (const suffix of ['L', 'R']) {
+            const foot = p.byName['foot' + suffix],
+                body = foot.body,
+                half = foot.halfExtents,
+                rotation = body.rotation(),
+                position = body.translation(),
+                velocity = body.linvel(),
+                angular = body.angvel();
+            const extent =
+                Math.abs(this._rotate(rotation, this._v(1, 0, 0)).y) * half.x +
+                Math.abs(this._rotate(rotation, this._v(0, 1, 0)).y) * half.y +
+                Math.abs(this._rotate(rotation, this._v(0, 0, 1)).y) * half.z;
+            const gap = position.y - extent;
+            const radius = Math.hypot(half.x, half.y, half.z);
+            const closing = Math.max(
+                0,
+                -velocity.y + Math.hypot(angular.x, angular.z) * radius,
+            );
+            const clearance = Math.max(0, this.settings.drive.gait.footHeight - half.y);
+            const travel =
+                closing * horizon + 0.5 * this.settings.gravity * horizon * horizon;
+            if (gap > travel + clearance) continue;
+
+            const collider = this.world.getCollider(foot.colliderHandle),
+                floor = this.world.getCollider(this.floorHandle);
+            let supported = false;
+            this.world.contactPair(collider, floor, (manifold) => {
+                if (manifold.numSolverContacts() > 0) supported = true;
+            });
+            if (!supported) return true;
         }
         return false;
     }

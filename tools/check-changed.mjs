@@ -32,11 +32,6 @@ function check(command, args) {
         { stdio: 'inherit' },
     );
 }
-// 임시 진단: 포맷 결과를 읽기 전용으로 출력한다. 원본 변경이나 검사 생략은 하지 않는다.
-for (const file of ['tests/mobile-flow.spec.js', 'tests/user-flow.spec.js']) {
-    const formatted = execFileSync(process.execPath, ['node_modules/prettier/bin/prettier.cjs', file]);
-    console.log('FORMAT_BEGIN:' + file + ':' + formatted.toString('base64') + ':FORMAT_END');
-}
 if (prettier.length) check('prettier', ['--check', '--ignore-unknown', ...prettier]);
 if (eslint.length) check('eslint', ['--no-warn-ignored', ...eslint]);
 console.log('Changed files: ' + changed.length);

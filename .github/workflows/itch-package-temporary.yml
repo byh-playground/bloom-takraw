@@ -1,0 +1,60 @@
+name: Temporary itch.io package
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  package:
+    if: github.event.pull_request.head.ref == 'codex/itch-package-v03119'
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build using repository itch.io guide
+        run: npm run build:itch
+      - name: Validate ZIP and record checksum
+        run: |
+          python3 - <<'PY'
+          import zipfile, json, hashlib, pathlib
+          p = pathlib.Path('dist/bloom-takraw-itch-0.31.19.zip')
+          with zipfile.ZipFile(p) as z:
+              assert z.testzip() is None
+              names = z.namelist()
+              assert 'index.html' in names
+              assert len(names) <= 1000
+              assert sum(x.file_size for x in z.infolist()) <= 500 * 1024 * 1024
+              assert max(len(n.encode()) for n in names) <= 240
+              assert all(not n.startswith('/') and '..' not in pathlib.PurePosixPath(n).parts for n in names)
+              import re
+              html = z.read('index.html').decode()
+              m = re.search(r'<script type="importmap">([\s\S]*?)</script>', html)
+              imports = json.loads(m.group(1))['imports']
+              assert all(x.startswith('./vendor/') and x[2:] in names for x in imports.values())
+              assert not any(n.startswith(('tests/', 'docs/', 'scripts/', 'node_modules/')) for n in names)
+              print('ZIP_CHECK', json.dumps({'entries': len(names), 'bytes': p.stat().st_size, 'unpacked': sum(x.file_size for x in z.infolist()), 'vendor_files': sum(n.startswith('vendor/') for n in names), 'sha256': hashlib.sha256(p.read_bytes()).hexdigest(), 'version': '0.31.19'}))
+          PY
+      - name: Upload original ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: bloom-takraw-itch-original-0.31.19
+          path: dist/bloom-takraw-itch-0.31.19.zip
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+      - name: Upload itch-ready root ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: bloom-takraw-itch-0.31.19
+          path: dist/itch/
+          if-no-files-found: error
+          retention-days: 7
+      - name: Install smoke-test dependency
+        run: npm ci
+      - name: Run browser smoke test with CDN blocked
+        run: node tools/itch-package-smoke.mjs

@@ -58,8 +58,8 @@ const PAGE = LOCALE.messages({
     rightDrag: { ko: '우클 드래그', en: 'Right drag' },
     holdHigher: { ko: '길게 누르면 높게', en: 'Hold to jump higher' },
     kickAim: {
-        ko: '누르는 동안 차기 · 누른 곳이 공에 닿는 면',
-        en: 'Hold to kick · aim with where you press',
+        ko: '발이 공에 닿을 때까지 꾹 · 누른 곳으로 조준',
+        en: 'Hold until contact · aim where you press',
     },
     camera: { ko: '시점', en: 'Camera' },
     cameraReset: { ko: '복원', en: 'Reset' },

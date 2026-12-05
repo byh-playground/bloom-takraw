@@ -22,6 +22,8 @@ class TakrawTouchControls {
         this.thumb = document.getElementById('move-thumb');
         this.buttons = [...this.node.querySelectorAll('[data-touch]')];
         this.kick = this.node.querySelector('.touch-kick');
+        this.kickLabel = this.kick.querySelector('.kick-label');
+        this.kickAction = 'kick';
         this.mark = this.kick.querySelector('.kick-mark');
         this.pointer = null;
         this.active = new Map();
@@ -52,6 +54,7 @@ class TakrawTouchControls {
                 if (button === this.kick) {
                     this.aimPointers.push(event.pointerId);
                     this.aimAt(event);
+                    this.updateKickLabel();
                 }
                 this.callbacks.onTouch?.(button.dataset.touch, source, true);
             });
@@ -66,6 +69,7 @@ class TakrawTouchControls {
                     'is-down',
                     [...this.active.values()].some((item) => item.button === state.button),
                 );
+                if (state.button === this.kick) this.updateKickLabel();
             };
             for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'])
                 listen(button, type, up);
@@ -174,6 +178,7 @@ class TakrawTouchControls {
         }
         if (pointer !== null && this.pad.hasPointerCapture(pointer))
             this.pad.releasePointerCapture(pointer);
+        this.updateKickLabel();
     }
 
     /**
@@ -203,12 +208,18 @@ class TakrawTouchControls {
                 'is-cued',
                 !showcase && hud.training?.inputCue === button.dataset.touch,
             );
-        const kickButton = this.kick,
-            label = hud.tossReady ? UI.tossThrow() : UI.kick();
-        if (kickButton.dataset.label !== label) {
-            kickButton.dataset.label = label;
-            kickButton.querySelector('.kick-label').textContent = label;
-        }
+        this.kickAction = hud.tossReady ? 'toss' : showcase ? 'showcase' : 'kick';
+        this.updateKickLabel();
+    }
+
+    /** 누르는 동안 실제 상태를 표시하고, 공을 들고 있는 서브 단계에서는 던지기를 표시한다. */
+    updateKickLabel() {
+        const held = this.kickAction === 'kick' && this.kick.classList.contains('is-down');
+        let label = UI.kick();
+        if (this.kickAction === 'toss') label = UI.tossThrow();
+        else if (this.kickAction === 'kick') label = held ? UI.kickHeld() : UI.holdKick();
+        this.kick.classList.toggle('is-holding-kick', held);
+        if (this.kickLabel.textContent !== label) this.kickLabel.textContent = label;
     }
 }
 

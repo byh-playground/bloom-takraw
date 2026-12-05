@@ -103,6 +103,8 @@ test('터치로 시작·이동·점프·킥 → 메뉴 → 회전·연습 → �
         await page.locator('#start-match').tap();
         await expect(page.locator('#touch-controls')).toBeVisible();
         await expect(page.locator('#rally-status')).toHaveText('랠리 진행 중');
+        await expect(page.locator('.controlled-player')).toHaveText('나');
+        await expect(page.locator('.controlled-player')).toBeVisible();
         const controls = [
             '#move-pad',
             '[data-touch="jump"]',
@@ -134,6 +136,7 @@ test('터치로 시작·이동·점프·킥 → 메뉴 → 회전·연습 → �
             .not.toEqual({ x: before.x, z: before.z });
         await down(2, '[data-touch="jump"]');
         await down(3, '[data-touch="kick"]');
+        await expect(page.locator('.kick-label')).toHaveText('발차기 유지 중');
         await expect
             .poll(() => page.evaluate(() => window.__takraw.diagnostics().input[2] & 3))
             .toBe(3);
@@ -148,6 +151,7 @@ test('터치로 시작·이동·점프·킥 → 메뉴 → 회전·연습 → �
         await expect(page.locator('[data-touch="kick"]')).toHaveClass(/is-down/);
         await cancel();
         await neutral();
+        await expect(page.locator('.kick-label')).toHaveText('꾹 눌러 차기');
         evidence.stages.push('실제 터치 이벤트로 이동·점프·킥 동시 조작, 일부 손가락 해제, 취소');
 
         await down(1, '#move-pad', 30);
@@ -174,6 +178,7 @@ test('터치로 시작·이동·점프·킥 → 메뉴 → 회전·연습 → �
         await page.locator('#pause-button').tap();
         await page.locator('[data-dialog-action="quit"]').tap();
         await page.locator('#quick-training').tap();
+        await expect(page.locator('.controlled-player')).toBeVisible();
         await expect(page.locator('#training-options')).not.toHaveAttribute('open', '');
         await page.locator('#training-options summary').tap();
         await expect(page.locator('#training-lesson option')).toHaveCount(5);

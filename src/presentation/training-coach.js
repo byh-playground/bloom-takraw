@@ -10,6 +10,7 @@ function takrawTrainingCoach(facts, { maxLead }) {
     if (!facts) return null;
     const t = facts,
         prehold = t.prehold;
+    const firstAttempt = t.anyMotion && t.attempt <= 1;
     const base = {
         lesson: t.lesson,
         tempo: t.tempo,
@@ -36,7 +37,13 @@ function takrawTrainingCoach(facts, { maxLead }) {
         stage: 'set',
         inputCue: null,
         cue: message('cueWaitSet'),
-        detail: message('detailWaitSet'),
+        detail: message(
+            firstAttempt
+                ? t.kickHeld
+                    ? 'detailFirstHoldActive'
+                    : 'detailFirstHold'
+                : 'detailWaitSet',
+        ),
         tone: 'neutral',
         progress: 0,
     };
@@ -58,7 +65,7 @@ function takrawTrainingCoach(facts, { maxLead }) {
             ...base,
             stage: 'ready',
             cue: message('cueNextToss'),
-            detail: message('lessonSequence', { lesson: t.lesson }),
+            detail: firstAttempt ? base.detail : message('lessonSequence', { lesson: t.lesson }),
         };
     if (t.contact && (!t.jumpActive || !t.planned || t.phase === 'follow' || !t.kickHeld)) {
         const down = t.contact.foot && t.contact.downward && t.contact.outgoingY < -0.2;

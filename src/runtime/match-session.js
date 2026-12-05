@@ -365,6 +365,7 @@ class MatchSession {
         view.render(feed.frame(frameTimeMs), latestView, frameTimeMs, {
             team: this.localTeam(),
             mode: this.mode,
+            controlsAllowed: this.controlsAllowed(),
         });
         this.stats.frames += 1;
         if (this.hud.due(now, this.mode) && this.mode) this.ui.update(this.hudModel());

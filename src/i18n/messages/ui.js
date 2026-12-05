@@ -43,6 +43,8 @@ const UI = LOCALE.messages({
     deuce: { ko: ({ a, b }) => `${a} : ${b} · 듀스`, en: ({ a, b }) => `${a} : ${b} · Deuce` },
     tossThrow: SHARED.toss,
     kick: SHARED.kick,
+    holdKick: { ko: '꾹 눌러 차기', en: 'Hold Kick' },
+    kickHeld: { ko: '발차기 유지 중', en: 'Kick held' },
     watchTick: { ko: ({ tick }) => `틱 ${tick}`, en: ({ tick }) => `Tick ${tick}` },
     schoolClear: { ko: 'CLEAR', en: 'CLEAR' },
     schoolRetrySave: { ko: '저장 재시도 필요', en: 'Save needs a retry' },

@@ -1,8 +1,10 @@
 import { TAKRAW_SCHOOLS } from '../config/schools.js';
 import { takrawHumanPlayerIds } from '../simulation/roster.js';
 import { TAKRAW_MODE_POLICY } from '../config/runtime.js';
+import { TAKRAW_MODES } from '../simulation/modes.js';
 import { takrawNetShape } from '../config/physics.js';
 import { LOCALE } from '../i18n/locale.js';
+import { PAGE } from '../i18n/messages/page.js';
 import { matchText } from '../i18n/messages/match.js';
 import { takrawMessage } from '../simulation/game.js';
 import { TakrawImpactEffects } from './impact.js';
@@ -11,7 +13,7 @@ import { TakrawFieldEffects } from './field-effects.js';
 import { TakrawScoreMotion } from './score-motion.js';
 import { TakrawShockWave } from './shock-wave.js';
 import { PartList, RenderStats, warmUp } from '@bloom-gamekit/three-kit';
-import { TakrawMarkers } from './markers.js';
+import { BALL_HALO, TakrawMarkers } from './markers.js';
 import { TakrawPlayerBatch } from './player-batch.js';
 
 const NO_DEFORM = Object.freeze({ axis: null, amount: 0 });
@@ -951,7 +953,16 @@ class TakrawView {
         this.applyShake();
         this.squashBall(viewData.state?.phase, nowMs);
         const ball = this.meshes.get('ball');
-        this.markers.draw(viewData, context, ball);
+        const team = context.team ?? 0;
+        const controlled =
+            context.controlsAllowed &&
+            !context.replay &&
+            viewData.state?.phase !== 'finished' &&
+            TAKRAW_MODES[context.mode]?.humanInput[team]
+                ? (viewData.state.selected ?? takrawHumanPlayerIds())[team]
+                : null;
+        this.markers.draw(viewData, context, ball, controlled);
+        this.updateControlledPlayer(controlled);
         this.updateServeCue(viewData, context);
         if (ball) {
             const height = Math.max(0, ball.position.y);
@@ -1072,10 +1083,14 @@ class TakrawView {
                 this.height *
                 ratio;
         point.copy(ball.position).project(camera);
-        // 쇼크웨이브가 밀지 않을 둘레: 공 후광(바깥 반지름 0.14m 또는 7px 중 큰 쪽, 늘어남 포함)에 여유를 더한다.
+        // 공 후광과 여유까지 쇼크웨이브 왜곡에서 보호한다.
         const upp = (2 * Math.max(1, depth) * Math.tan((camera.fov * Math.PI) / 360)) / this.height,
             keep =
-                (Math.max(0.14 / upp, 7) * this.ballScreenStretch.along * 1.25 + 3) / this.height;
+                (Math.max(BALL_HALO.radius / upp, BALL_HALO.minPixels) *
+                    this.ballScreenStretch.along *
+                    1.25 +
+                    3) /
+                this.height;
         this.shockWave.setKeepOut((point.x + 1) / 2, (point.y + 1) / 2, keep);
         this.impacts.setBallMask(
             ((point.x + 1) / 2) * this.width * ratio,
@@ -1118,6 +1133,33 @@ class TakrawView {
             x: Math.round(((point.x + 1) / 2) * this.width),
             y: Math.round(((1 - point.y) / 2) * this.height),
         };
+    }
+
+    /** 내 선수의 보간 포즈 위에 화면 크기가 일정한 표식을 놓는다. */
+    updateControlledPlayer(id) {
+        const head = id === null ? null : this.meshes.get(`p${id}:head`);
+        const point = head ? this.temp.vector.copy(head.position) : null;
+        if (point) {
+            point.y += 0.28;
+            point.project(this.camera);
+        }
+        const inFrame =
+            point && Math.abs(point.x) < 0.97 && Math.abs(point.y) < 0.96 && Math.abs(point.z) < 1;
+        if (!inFrame && !this.controlledPlayerLabel) return;
+        if (!this.controlledPlayerLabel) {
+            const label = document.createElement('span');
+            label.className = 'controlled-player';
+            label.setAttribute('aria-hidden', 'true');
+            label.textContent = PAGE.me();
+            this.canvas.after(label);
+            this.controlledPlayerLabel = label;
+        }
+        this.controlledPlayerLabel.hidden = !inFrame;
+        if (inFrame) {
+            const x = Math.round(((point.x + 1) / 2) * this.width);
+            const y = Math.round(((1 - point.y) / 2) * this.height);
+            this.controlledPlayerLabel.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`;
+        }
     }
 
     /** 점프서브 점프 순간에 공 위에 '지금 점프'를 띄운다. 글자 요소는 처음 쓸 때 한 번 만든다. */
@@ -1346,6 +1388,7 @@ class TakrawView {
 
     dispose() {
         this.serveCueLabel?.remove();
+        this.controlledPlayerLabel?.remove();
         this.impacts.dispose();
         this.shockWave.dispose();
         for (const material of this.litMaterials.values()) material.dispose();

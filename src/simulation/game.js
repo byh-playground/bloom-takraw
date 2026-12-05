@@ -11,6 +11,7 @@ import { takrawDecodeIdentity } from './identity.js';
 import { takrawModeProfile } from './modes.js';
 import { takrawSeededUnit } from './random.js';
 import { TAKRAW_ROLE } from '../config/game.js';
+import { takrawNetShape } from '../config/physics.js';
 import {
     TAKRAW_ROLES,
     TAKRAW_TEAM_PLAYER_IDS,
@@ -33,6 +34,15 @@ const INT8_MAX = 127;
 /** 틱 경계 시각을 비교·환산할 때의 부동소수 여유(틱 길이에 대한 비율). */
 const AI_BOUNDARY_SLACK = 1e-6;
 
+/** 일정한 수평 속도로 중심 ± 반폭 안을 지나는 시간 구간. */
+function timeInLandingBand(distance, speed, halfWidth) {
+    if (speed === 0)
+        return Math.abs(distance) <= halfWidth ? [-Infinity, Infinity] : [Infinity, -Infinity];
+    const a = (-halfWidth - distance) / speed;
+    const b = (halfWidth - distance) / speed;
+    return [Math.min(a, b), Math.max(a, b)];
+}
+
 /** 경기와 판정의 유일한 소유자. 사람/AI/네트워크가 같은 물리 입력을 사용한다. */
 class TakrawGame {
     /**
@@ -44,6 +54,23 @@ class TakrawGame {
         this.time = time;
         this.seededUnit = takrawSeededUnit(deterministic);
         this.physics = new TakrawPhysics(RAPIER, config);
+        const { net, post } = takrawNetShape(config.court, this.physics.settings);
+        this.landingObstacles = [
+            {
+                z: 0,
+                halfX: net.halfThickness,
+                halfZ: net.halfWidth,
+                bottom: net.bottomY,
+                top: net.topY,
+            },
+            ...[-post.z, post.z].map((z) => ({
+                z,
+                halfX: post.radius,
+                halfZ: post.radius,
+                bottom: post.bottomY,
+                top: post.topY,
+            })),
+        ];
         // 틱당 물리 걸음 수(DEV-035): 걸음 길이는 simulation.stepMs·kickStepMs(ms)로 적고, 틱 수는 time(tickTime) 한 곳에서만 받아 여기서 한 번 환산한다.
         const stepsPerTick = (name) => {
             const steps = 1000 / (time.tickRate * config.simulation[name]);
@@ -1694,6 +1721,52 @@ class TakrawGame {
         };
     }
 
+    /** 화면 안내에서 쓸 첫 바닥 접점. 선수나 네트에 닿기 전의 예상 위치다. */
+    getBallLanding() {
+        if (this.state.phase !== 'rally' || this.state.serveToss?.stage === 'hold') return null;
+        const { ball, settings } = this.physics,
+            { halfLength, halfWidth, netHeight } = this.config.court,
+            { ballRadius } = settings;
+        const position = ball.translation(),
+            velocity = ball.linvel();
+        if (position.y < 0.3 && velocity.y <= 0) return null;
+        const landing = this.predictAtHeight(ballRadius);
+        if (
+            !landing.reachable ||
+            Math.abs(landing.x) > halfLength + 1 ||
+            Math.abs(landing.z) > halfWidth + 1
+        )
+            return null;
+        const gravity = Math.abs(settings.gravity);
+        const heightAt = (t) => position.y + velocity.y * t - (gravity * t * t) / 2;
+        if (
+            position.x * landing.x < 0 &&
+            heightAt(-position.x / velocity.x) < netHeight + ballRadius - 0.02
+        )
+            return null;
+        // 공의 반지름까지 넓힌 네트와 기둥의 경계에서 겹칠 수 있는 비행은 표시를 보류한다.
+        for (const obstacle of this.landingObstacles) {
+            const [xEnter, xExit] = timeInLandingBand(
+                position.x,
+                velocity.x,
+                obstacle.halfX + ballRadius,
+            );
+            const [zEnter, zExit] = timeInLandingBand(
+                position.z - obstacle.z,
+                velocity.z,
+                obstacle.halfZ + ballRadius,
+            );
+            const enter = Math.max(0, xEnter, zEnter),
+                exit = Math.min(landing.time, xExit, zExit);
+            if (enter > exit) continue;
+            const low = Math.min(heightAt(enter), heightAt(exit));
+            const high = heightAt(Math.min(exit, Math.max(enter, velocity.y / gravity)));
+            if (low <= obstacle.top + ballRadius && high >= obstacle.bottom - ballRadius)
+                return null;
+        }
+        return { x: landing.x, z: landing.z };
+    }
+
     predictAerial(player = null) {
         const p = this.physics.ball.translation();
         const v = this.physics.ball.linvel();
@@ -2377,6 +2450,7 @@ class TakrawGame {
             events: this.events,
             revision: this.revision,
             attackGuides,
+            ballLanding: this.getBallLanding(),
             serveCue: [this.serveCue(0), this.serveCue(1)],
             jumpServeInAir: [this.jumpServeInAir(0), this.jumpServeInAir(1)],
             receiveGuides: this.getReceiveGuides(),

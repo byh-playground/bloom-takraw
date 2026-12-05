@@ -420,6 +420,14 @@ const MATCH = LOCALE.messages({
         en: ({ code, ...values }) => RESULT_DETAIL[code](values),
     },
     cueWaitSet: { ko: '세터의 토스를 기다리세요', en: 'Wait for the setter’s set' },
+    detailFirstHold: {
+        ko: '‘나’ 표시가 붙은 공격수를 조작해요. 발이 공에 닿을 때까지 발차기를 꾹 누르세요.',
+        en: 'You’re the marked attacker. Hold Kick until your foot meets the ball.',
+    },
+    detailFirstHoldActive: {
+        ko: '발차기 입력이 유지 중이에요. 공을 찰 때까지 버튼을 누르고 계세요.',
+        en: 'Kick is held. Keep pressing until your foot meets the ball.',
+    },
     detailWaitSet: {
         ko: '바닥 발자국과 타점은 예상 위치예요. 공이 올라오면 이동해 준비하세요.',
         en: 'The footprints and contact point are predictions. Move into place once the ball goes up.',
@@ -453,16 +461,14 @@ const MATCH = LOCALE.messages({
     },
     cueRise: { ko: '조금 더 떠오르세요', en: 'Rise a little more' },
     cueHoldKick: { ko: '발차기 버튼을 유지하세요', en: 'Keep holding the kick button' },
-    cueKickNow: { ko: '지금 발차기!', en: 'Kick now!' },
+    cueKickNow: { ko: '지금 발차기 꾹!', en: 'Hold Kick now!' },
     detailWaitKick: {
         ko: ({ jump }) => `${JUMP[jump].ko} 발차기 안내를 기다리세요.`,
         en: ({ jump }) => `${JUMP[jump].en} Wait for the kick cue.`,
     },
     detailPressKick: {
-        ko: ({ jump }) =>
-            `${JUMP[jump].ko} 발차기 버튼을 눌러 유지하면 실제 발이 공을 향해 움직여요.`,
-        en: ({ jump }) =>
-            `${JUMP[jump].en} Press and hold the kick button and your foot swings at the ball.`,
+        ko: ({ jump }) => `${JUMP[jump].ko} 발이 공에 닿을 때까지 발차기 버튼을 꾹 누르세요.`,
+        en: ({ jump }) => `${JUMP[jump].en} Hold Kick until your foot meets the ball.`,
     },
     cueBesideBall: { ko: '공의 옆에서 준비하세요', en: 'Get ready beside the ball' },
     detailGuideSoon: {
@@ -485,8 +491,8 @@ const MATCH = LOCALE.messages({
             holding ? 'Hold the kick button · move to the footprints' : 'Move to the footprints',
     },
     detailPrediction: {
-        ko: '표시는 공이 올 위치의 예측이에요. 공 옆에서 발을 돌릴 공간을 준비하세요.',
-        en: 'The markers predict where the ball will arrive. Leave room beside the ball to swing your foot.',
+        ko: '노란 원은 공의 예상 낙하지점이에요. 발자국 쪽으로 이동해 발을 돌릴 공간을 만드세요.',
+        en: 'The yellow ring marks the expected landing. Move to the footprints to make room for your kick.',
     },
     cueBrake: {
         ko: ({ holding }) =>

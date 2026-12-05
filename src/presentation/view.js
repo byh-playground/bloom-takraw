@@ -345,11 +345,6 @@ class TakrawView {
         for (const side of [-1, 1]) {
             lines.box(0.035, 0.007, z * 2, 0xffffff, side * x, 0.043, 0);
             lines.box(x * 2, 0.007, 0.035, 0xffffff, 0, 0.043, side * z);
-            rings.add(
-                rings.geometry('serve-ring', () => new T.RingGeometry(0.27, 0.3, 48)),
-                0xffffff,
-                { position: [side * 4.25, 0.047, 0], rotation: [-Math.PI / 2, 0, 0] },
-            );
             for (const corner of [-1, 1]) {
                 const start =
                     side < 0
@@ -370,7 +365,7 @@ class TakrawView {
             }
         }
         lines.box(0.025, 0.006, z * 2, 0xffffff, 0, 0.044, 0);
-        // 선 상자는 그림자를 드리우고 서브 원·모서리 호는 드리우지 않아(받기만 한다) 두 묶음으로 나눈다.
+        // 선 상자는 그림자를 드리우고 모서리 호는 받기만 해서 두 묶음으로 나눈다.
         const lineMaterial = this.venueMaterial('line');
         for (const [name, list, cast] of [
             ['court-lines', lines, true],

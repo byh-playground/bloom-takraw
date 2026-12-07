@@ -1558,7 +1558,14 @@ class TakrawGame {
         if (state.phase === 'ready')
             return result(
                 message('playServeReady', { own: state.serving === team }),
-                message('playServeReadyDetail'),
+                message(this.humanServes(team) ? 'playServeReadyHuman' : 'playServeReadyDetail'),
+            );
+        // 사람이 공을 던지기 전 힘을 모으는 동안의 안내. 던진 뒤에는 공이 가려지지 않게 안내 상자를 숨긴다(styles #app.serve-tossed).
+        if (state.phase === 'rally' && this.humanServes(team) && state.serveToss?.stage === 'hold')
+            return result(
+                message('playServe', { own: true }),
+                message('playServeHolding'),
+                'ready',
             );
         const defense = state.defense[team];
         if (defense) {

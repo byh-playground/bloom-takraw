@@ -1,0 +1,24 @@
+name: One-off approved README GIF import
+on:
+  push:
+    branches: [qa/import-approved-readme-gif]
+    paths: ['.github/workflows/import-approved-readme-gif.yml']
+permissions:
+  contents: write
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - name: Import exact reviewed static binary
+        run: |
+          mkdir -p docs/media
+          curl --fail --silent --show-error --location --retry 2 'https://raw.githubusercontent.com/byh-playground/pinmori/1a143e113c953466dcb7e2d2c636705e2f4a21c3/approved-gifs/bloom-takraw.gif' -o docs/media/gameplay.gif
+          echo 'bea5ac42523bf5088a36038234c57dbdac7dd590e4a540cdfcb2fdf6af252f38  docs/media/gameplay.gif' | sha256sum -c -
+          test "$(wc -c < docs/media/gameplay.gif)" -le 5000000
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add docs/media/gameplay.gif
+          git commit -m '[qa] Import reviewed static README GIF'
+          git push origin HEAD:qa/import-approved-readme-gif

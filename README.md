@@ -4,6 +4,10 @@
 
 **[바로 플레이](https://byh-playground.github.io/bloom-takraw/)** · [BLOOM PLAYGROUND](https://byh-playground.github.io/bloom-world/playground/)
 
+## 플레이 화면
+
+![발배구 실제 플레이](docs/media/gameplay.gif)
+
 ## 주요 특징
 
 - 3D 물리 기반 발 배구 경기

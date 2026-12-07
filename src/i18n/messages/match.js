@@ -250,6 +250,14 @@ const MATCH = LOCALE.messages({
         ko: '서브는 상대 코트로 · 리시브 뒤에는 동료에게 연결해요.',
         en: 'Serve into their court · after a receive, pass to a teammate.',
     },
+    playServeReadyHuman: {
+        ko: '발차기 버튼을 꾹 눌렀다 떼면 공이 높이 올라가요.',
+        en: 'Hold the kick button, then let go to throw the ball high.',
+    },
+    playServeHolding: {
+        ko: '오래 누를수록 높이 올라가요. 버튼을 떼면 던져요.',
+        en: 'The longer you hold, the higher it goes. Let go to throw.',
+    },
     playReceive: {
         ko: ({ human, role, motion }) =>
             `${human ? '내' : ko(role)} ${{ slide: '슬라이딩 리시브', lunge: '옆으로 뻗어 받는 중', cushion: '발로 받아 올리는 중', ready: '리시브 준비' }[motion]}`,

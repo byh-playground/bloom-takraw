@@ -37,7 +37,7 @@ npm run dev
 
 - [아키텍처](docs/architecture.md)
 - [언어](docs/i18n.md)
-- [itch.io 패키징](docs/itch.md)
+- [itch.io 패키징](docs/itch.md) — 로컬 `npm run build:itch` 및 GitHub Actions로 공통 [BLOOM Publisher](https://github.com/byh-playground/bloom-publisher) 사용
 - [개발 지침](AGENTS.md)
 - [이전 README 기록](docs/readme-archive.md)
 - [공통 개발 규칙](https://github.com/byh-playground/bloom-reference)

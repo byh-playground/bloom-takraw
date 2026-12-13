@@ -11,7 +11,7 @@
         "check": "node scripts/check.cjs",
         "test": "node scripts/test.cjs",
         "verify:dependencies": "node scripts/verify-dependencies.cjs",
-        "build:itch": "node scripts/build-itch.mjs"
+        "build:itch": "node ../bloom-publisher/bin/bloom-publisher.mjs build --project . --platform itch"
     },
     "devDependencies": {
         "@eslint/js": "9.39.5",

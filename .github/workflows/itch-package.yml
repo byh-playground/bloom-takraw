@@ -1,0 +1,82 @@
+name: itch.io HTML5 package
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/itch-package.yml'
+      - 'bloom-publisher.json'
+      - 'package.json'
+      - 'gamekit.lock.json'
+      - 'index.html'
+      - 'manifest.webmanifest'
+      - 'sw.js'
+      - 'src/**'
+      - 'styles/**'
+      - 'assets/**'
+      - 'pwa/**'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/itch-package.yml'
+      - 'bloom-publisher.json'
+      - 'package.json'
+      - 'gamekit.lock.json'
+      - 'index.html'
+      - 'manifest.webmanifest'
+      - 'sw.js'
+      - 'src/**'
+      - 'styles/**'
+      - 'assets/**'
+      - 'pwa/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Checkout game (sibling folder)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: bloom-takraw
+          persist-credentials: false
+      - name: Checkout pinned Publisher (sibling folder)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: byh-playground/bloom-publisher
+          ref: f45456ef16e03da0a9d39f6cc25a34fc1dc61681
+          path: bloom-publisher
+          persist-credentials: false
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+      - name: Record pinned source commits
+        run: |
+          git -C bloom-takraw rev-parse HEAD
+          git -C bloom-publisher rev-parse HEAD
+      - name: Package from consumer entrypoint
+        working-directory: bloom-takraw
+        run: npm run build:itch
+      - name: Inspect and verify artifact
+        working-directory: bloom-takraw
+        run: |
+          VERSION=$(node -p "JSON.parse(require('node:fs').readFileSync('package.json','utf8')).version")
+          ZIP="dist/bloom-publisher/bloom-takraw-itch-${VERSION}.zip"
+          test -s "$ZIP"
+          test -s "dist/bloom-publisher/bloom-takraw-itch-${VERSION}.report.json"
+          test -s "dist/bloom-publisher/itch/index.html"
+          node ../bloom-publisher/bin/bloom-publisher.mjs inspect "$ZIP" > /dev/null
+          sha256sum "$ZIP"
+      - name: Upload candidate ZIP and report (not published)
+        uses: actions/upload-artifact@v4
+        with:
+          name: bloom-takraw-itch-candidate
+          path: |
+            bloom-takraw/dist/bloom-publisher/*.zip
+            bloom-takraw/dist/bloom-publisher/*.report.json
+          if-no-files-found: error
+          retention-days: 14

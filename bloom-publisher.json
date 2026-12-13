@@ -1,0 +1,18 @@
+{
+  "name": "bloom-takraw",
+  "itch": {
+    "include": [
+      "index.html",
+      "manifest.webmanifest",
+      "sw.js",
+      "src",
+      "styles",
+      "assets",
+      "pwa"
+    ],
+    "vendor": {
+      "mode": "jsdelivr-importmap",
+      "lock": "gamekit.lock.json"
+    }
+  }
+}

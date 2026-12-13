@@ -1,55 +1,78 @@
-# itch.io 웹 제출용 zip(v0.15.2~)
+# itch.io HTML5 출시 패키징
 
-itch.io 게임잼에 HTML5(브라우저 플레이)로 낼 때 올리는 zip은 `npm run build:itch`로 만든다. Pages·`npm run dev`가 쓰는 원본은 그대로 두고, zip만 따로 만든 산출물이다(D-176).
+BLOOM 발배구의 itch.io 패키지는 [BLOOM Publisher](https://github.com/byh-playground/bloom-publisher)의 공통 `itch` 어댑터로 만든다. Pages 및 `npm run dev`는 기존 원본 HTML/ES 모듈을 계속 사용하며, **게임 실행 코드와 itch.io 공개 페이지는 이 작업으로 변경되지 않는다.**
+
+## 각 게임에서 호출하는 계약
+
+게임 레포는 `bloom-publisher.json` 하나로 출시 파일을 지정하고, `package.json`의 `build:itch`에서 Publisher CLI를 호출한다. Publisher 자체는 게임 레포에 복사하거나 GameKit 런타임에 포함하지 않는다.
 
 ```text
-npm run build:itch
-→ dist/itch/                          압축 전 폴더(확인용)
-→ dist/bloom-takraw-itch-<버전>.zip     itch에 올리는 파일
+C:\projects\
+  bloom-takraw\           # 현재 게임
+    bloom-publisher.json
+    package.json          # npm run build:itch
+  bloom-publisher\        # 공통 패키저
+    bin\bloom-publisher.mjs
 ```
 
-## 빌드가 하는 일
+### 로컬 사용 (Windows / Node.js 22+)
 
-`scripts/build-itch.mjs`가 순서대로 처리한다.
+처음 한 번만 **게임과 같은 `C:\projects` 하위**에 Publisher를 클론한다.
 
-1. 실행에 필요한 원본만 그대로 복사한다: `index.html`, `manifest.webmanifest`, `sw.js`, `src/`, `styles/`, `assets/`, `pwa/`. 문서·시험·스크립트는 넣지 않는다.
-2. `index.html` import map의 CDN 주소(three·rapier·gamekit)를 내려받아 `vendor/` 아래에 같은 경로로 둔다. 받은 파일이 상대 경로로 부르는 파일(three의 `three.core.js`)도 따라 받는다. gamekit 모듈은 `gamekit.lock.json`의 sha256과 맞지 않으면 멈춘다.
-3. zip 안의 `index.html`만 import map 주소를 `./vendor/…`로 바꾼다. 소스 코드는 고치지 않는다.
-4. 외부 압축 도구 없이 node만으로 zip을 만든다. 압축 루트에 `index.html`이 바로 있다. itch 한도(파일 1,000개, 압축 전 500MB, 경로 240자)를 넘으면 멈춘다.
+```powershell
+cd C:\projects
+git clone https://github.com/byh-playground/bloom-publisher.git
+cd C:\projects\bloom-takraw
+npm run build:itch
+```
 
-v0.17.1 기준 결과는 파일 105개(vendor 19개 포함), 압축 전 8.76MB, zip 3.17MB다.
+만약 폴더가 이미 있으면 클론을 반복할 필요가 없다. `npm run build:itch`는 게임 레포 루트에서 실행해야 하며, Publisher가 바로 상위 폴더 아래 형제 `../bloom-publisher`에 없으면 명확하게 실패한다. 게임 repo 내부에 패키저의 사본을 유지하지 않는다.
 
-## itch 안에서 달라지는 것
+GitHub Actions는 Publisher 커밋 `f45456ef16e03da0a9d39f6cc25a34fc1dc61681`을 고정해서 사용한다. 로컬 Publisher가 다른 버전이면 ZIP 결과가 달라질 수 있으므로 CI 기준과 완전히 동일하게 확인할 때는 `git -C ../bloom-publisher rev-parse HEAD`로 현재 커밋을 확인하고 필요하면 고정 커밋을 체크아웃한다.
 
-- **서비스워커(PWA):** 다른 페이지의 iframe 안이면 등록하지 않는다(`src/runtime.js`의 `embedded`). itch에서는 설치할 수 없고, 같은 출처를 쓰는 다른 게임과 캐시가 섞일 수 있어서다. 공개 Pages 주소에서는 그대로 설치할 수 있다.
-- **주소 파라미터:** itch 페이지 주소의 `?lang=`, `?debug`는 iframe으로 넘어가지 않는다. 언어는 설정 창의 언어 줄에서 바꾼다.
-- **저장:** 팀·설정은 그 iframe 출처에 저장된다. 브라우저가 itch 페이지 기준으로 따로 나눠 저장하므로, Pages에서 만든 팀과 이어지지 않는다.
+### 산출물
 
-## 게임 커버
+```text
+dist/bloom-publisher/itch/                               # 압축 전 사이트
+dist/bloom-publisher/bloom-takraw-itch-<버전>.zip       # itch.io HTML5 업로드
+dist/bloom-publisher/bloom-takraw-itch-<버전>.report.json
+```
 
-itch.io 게임 커버는 [itch-cover.png](images/itch-cover.png)를 사용한다. 크기는 **630 × 500px**, 비율은 **63:50**이며 제목·스파이크 캐릭터와 코트 배경을 함께 담는다.
+`dist/`는 Git에서 제외한다. 버전은 기존 `package.json`에서 읽는다. ZIP 루트에 `index.html`이 있어야 한다.
 
-![Bloom Takraw itch.io 게임 커버](images/itch-cover.png)
+## 패키저가 하는 일
 
-이미지는 저장소에 보관하며 itch.io 업로드와 Save는 사용자가 직접 한다. 게임 실행 파일과 커버 교체는 별개다.
+1. 게임에서 지정한 `index.html`, `manifest.webmanifest`, `sw.js`, `src/`, `styles/`, `assets/`, `pwa/`만 별도 staging에 복사한다.
+2. import map의 jsDelivr CDN 모듈(Three.js, Rapier, GameKit 및 상대 import)을 `vendor/`에 내려받고 패키지 안의 참조를 로컬 경로로 변환한다. `gamekit.lock.json`에 고정된 의존성은 SHA-256 불일치 시 실패하며, 그 외 고정되지 않은 의존성은 리포트에 경고한다.
+3. itch.io HTML5 한도(최대 1,000개 파일, 압축 해제 500MiB, 단일 파일 200MiB, 파일 경로 240바이트 등)를 검사하고 ZIP과 리포트를 만든다.
+4. **게임 소스는 수정하지 않는다.** 실패 시 성공한 것처럼 다른 경로로 폴백하지 않는다.
 
-## itch 페이지 설정
+## GitHub Actions 사용
 
-- Kind of project: HTML, 업로드한 zip에 "This file will be played in the browser" 체크
-- Viewport: 960 × 540 이상. 이 크기에서 처음 화면·경기·온라인 대전이 스크롤 없이 들어간다.
-- Fullscreen button 켜기
-- Mobile friendly 켜기, Orientation은 Landscape(세로 화면이면 게임이 돌리라고 안내한다)
-- Click to launch in fullscreen은 끄기, SharedArrayBuffer 지원은 필요 없음
-- 첫 클릭 전에는 키 입력이 iframe에 들어가지 않는다. 처음 화면이 버튼 클릭으로 시작하므로 따로 할 일은 없다.
+[itch.io HTML5 package](../.github/workflows/itch-package.yml) 워크플로에서
 
-## 확인한 것(v0.15.2, 이 PC의 Chromium)
+1. 게임을 `bloom-takraw/`에, Publisher를 `bloom-publisher/`에 체크아웃한다. 두 디렉터리가 **동일한 작업공간의 형제**여야 한다.
+2. Publisher를 위의 전체 Git SHA로 고정한다. `main`/최신 버전 참조는 사용하지 않는다.
+3. 게임 폴더에서 **동일한 `npm run build:itch`**를 실행한다.
+4. ZIP을 검사하고 실행 결과물 ZIP·리포트를 GitHub Actions Artifacts에 보관한다.
 
-zip을 풀어 `127.0.0.1:8811`에 두고, 다른 출처 페이지(`localhost:8812`)의 960×540 iframe으로 열었다. jsDelivr 요청은 모두 막았다.
+PR과 main 변경 시 관련 파일이 변경되면 검증 빌드가 동작하고, **Actions → itch.io HTML5 package → Run workflow**에서도 수동 생성할 수 있다. 이 워크플로는 itch.io에 자동 업로드하지 않는다.
 
-- 부팅 완료, CDN 요청 0건, 실패 요청 0건, 페이지 오류 0건
-- 서비스워커 등록 0개
-- 첫 클릭 뒤 키보드로 선수 이동, 스페이스로 바깥 페이지가 스크롤되지 않음
-- 배경 음악 재생, 팀 이름이 새로고침 뒤에도 남음
-- 방 코드 복사("Copied" 표시), 두 브라우저 온라인 1대1 연결(실제 Nostr/WebRTC, 해시 불일치 0)
+## 실제 itch.io에서 확인할 것
 
-실제 itch.io 페이지(`html-classic.itch.zone`)와 실물 휴대폰에서는 아직 확인하지 않았다. 잼 규칙(마감 뒤 빌드 수정, 외부 리소스 허용)은 잼마다 다르니 참가할 잼에서 직접 확인한다.
+- 프로젝트 종류 HTML, ZIP에 `This file will be played in the browser` 설정
+- Viewport 960×540 이상, Fullscreen 버튼, Mobile friendly, Landscape
+- iframe에서 서비스워커 비활성화, 외부 CDN 요청 없이 초기 로딩, 스크롤 없는 키보드/모바일 조작
+- 오디오, 저장·새로고침, 브라우저를 달리한 친구 온라인 대전, 콘솔 오류 확인
+
+기존 `v0.15.2` 패키징 스모크에서는 Chromium 로컬 교차출처 iframe과 오프라인 CDN 차단 조건에서 동작을 확인했다. **이는 새 패키징의 itch.io 실제 Draft iframe 검수 완료를 뜻하지 않는다.** 실물 모바일 및 itch.io 페이지 안의 통합 플레이는 아직 미검증이다.
+
+### 이전 산출물과의 동등성
+
+Publisher 저장소의 [발배구 고정 기준선 비교](https://github.com/byh-playground/bloom-publisher/actions/runs/49085562513)는 발배구 `bf1794ab7afe9e5b7570649485eeec448454a529`에서 기존 `scripts/build-itch.mjs`와 새 Publisher가 만든 ZIP의 **115개 파일 경로·추출 내용 SHA-256이 모두 일치**함을 확인했다. ZIP 압축 메타데이터/해시는 달라도 된다.
+
+이전 빌더는 패키저로 이전하면서 제거했다. 이후 비교 검증은 Publisher의 **불변 게임 커밋**을 기준으로 유지한다.
+
+## 배포 정책
+
+이 문서와 워크플로는 게임을 빌드하고 검수용 아티팩트를 제공하는 단계까지만 자동화한다. 기존 itch.io 게임 페이지의 ZIP을 교체하거나 Public으로 공개하는 것은 검수·최종 승인 후 별도 단계로 진행한다.

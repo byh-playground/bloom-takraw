@@ -23,11 +23,13 @@ test('클럽 저장·플레이·친구 입장·연결 복구·퇴장', async ({}
             ),
         );
     }
-    async function equalState(label) {
-        const boundaries = await Promise.all(
+    async function confirmedTicks() {
+        return Promise.all(
             pages.map((page) => page.evaluate(() => window.__takraw.session.confirmedTick)),
         );
-        const tick = Math.min(...boundaries) + 1;
+    }
+    async function equalState(label) {
+        const tick = Math.min(...(await confirmedTicks())) + 1;
         const hashes = await Promise.all(
             pages.map((page) =>
                 page.evaluate((t) => window.__takraw.session.getStateHash(t), tick),
@@ -36,6 +38,12 @@ test('클럽 저장·플레이·친구 입장·연결 복구·퇴장', async ({}
         expect(hashes.every(Number.isInteger)).toBeTruthy();
         expect(hashes[0]).toBe(hashes[1]);
         evidence.checkpoints.push({ label, tick, hash: hashes[0] });
+    }
+    function guestPosition(page) {
+        return page.evaluate(() => {
+            const { players, state } = window.__takraw.matchView;
+            return players.find((actor) => actor.id === state.selected[1]).position;
+        });
     }
     async function quit(page) {
         await page.locator('#pause-button').click();
@@ -114,13 +122,29 @@ test('클럽 저장·플레이·친구 입장·연결 복구·퇴장', async ({}
         await guest.locator('#room-input').fill(code);
         await guest.locator('[data-dialog-action="join"]').click();
         await connected();
-        await expect(host.locator('#rally-status')).toHaveText('랠리 진행 중');
+        // 새 클럽의 첫 서브 준비도 정상이다. 문자열 대신 양쪽 게임 틱이 움직이는지 확인한다.
+        await expect.poll(async () => Math.min(...(await confirmedTicks()))).toBeGreaterThan(30);
         await equalState('입장');
+        const beforeInput = Math.min(...(await confirmedTicks()));
+        const beforeMove = await guestPosition(host);
         await guest.locator('canvas').focus();
         await guest.keyboard.down('a');
-        await guest.waitForTimeout(250);
+        await expect
+            .poll(() =>
+                guest.evaluate(() => window.__takraw.diagnostics().input.slice(0, 2).some(Boolean)),
+            )
+            .toBe(true);
+        // 키 입력이 상대편의 실제 캐릭터 위치까지 전달된 뒤에만 성공한다.
+        await expect
+            .poll(async () => {
+                const current = await guestPosition(host);
+                return Math.hypot(current.x - beforeMove.x, current.z - beforeMove.z);
+            })
+            .toBeGreaterThan(0.15);
         await guest.keyboard.up('a');
-        await host.waitForTimeout(500);
+        await expect
+            .poll(async () => Math.min(...(await confirmedTicks())))
+            .toBeGreaterThan(beforeInput + 8);
         await equalState('양쪽 입력 반영');
 
         stage('실제 RTC 단절 → 자동 재연결');

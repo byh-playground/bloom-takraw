@@ -71,7 +71,7 @@ class MatchRecord {
             return;
         }
         if (track.recorded) return;
-        track.finishedAt ??= session.tick;
+        track.finishedAt ??= state.tick;
         if (session.resimulating || session.confirmedTick + 1 < track.finishedAt) return;
         const recorder = track.recorder;
         if (!recorder) return;

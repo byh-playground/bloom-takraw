@@ -60,8 +60,9 @@ export function replaySession(page) {
             import('@bloom-gamekit/deterministic'),
             import('rapier'),
         ]);
+        await RAPIER.init();
         const codec = deterministic.createValueCodec(),
-            replay = window.__takraw.session.exportReplay();
+            replay = await window.__takraw.readReplay();
         return replay.segments.map((segment) => {
             const game = new TakrawGame({
                 RAPIER,

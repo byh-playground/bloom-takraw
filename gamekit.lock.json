@@ -1,85 +1,85 @@
 {
     "repository": "byh-playground/bloom-gamekit",
-    "distCommit": "68456934188ff73905d6de0597b8733eec1641eb",
-    "manifestUrl": "https://cdn.jsdelivr.net/gh/byh-playground/bloom-gamekit@68456934188ff73905d6de0597b8733eec1641eb/manifest.json",
+    "distCommit": "2b82908b1c7680033290bad7985ff5fd55e76098",
+    "manifestUrl": "https://cdn.jsdelivr.net/gh/byh-playground/bloom-gamekit@2b82908b1c7680033290bad7985ff5fd55e76098/manifest.json",
     "modules": {
         "input": {
-            "url": "https://cdn.jsdelivr.net/gh/byh-playground/bloom-gamekit@68456934188ff73905d6de0597b8733eec1641eb/input.js",
-            "sha256": "a969755a39702723b35b6a1503e9b2e53a431ea91845017474c979752fdfb51f"
+            "url": "https://cdn.jsdelivr.net/gh/byh-playground/bloom-gamekit@2b82908b1c7680033290bad7985ff5fd55e76098/input.js",
+            "sha256": "53bbd42847f98041c2a1ca5ca07f943a46b7a08d854df4c87eef6875d24f3eaa"
         },
         "simloop": {
-            "url": "https://cdn.jsdelivr.net/gh/byh-playground/bloom-gamekit@68456934188ff73905d6de0597b8733eec1641eb/simloop.js",
-            "sha256": "3406ead823b166fa5f2ad8e1e1d8690d893990cc1321872901daa2e9284cea66"
+            "url": "https://cdn.jsdelivr.net/gh/byh-playground/bloom-gamekit@2b82908b1c7680033290bad7985ff5fd55e76098/simloop.js",
+            "sha256": "23cfcb095301015c6237a753bedebb24fbba159dcda258b11ec3f0b88258e285"
         },
         "interpolation": {
-            "url": "https://cdn.jsdelivr.net/gh/byh-playground/bloom-gamekit@68456934188ff73905d6de0597b8733eec1641eb/interpolation.js",
-            "sha256": "d56cfc3209898c9eb453ab29b563f39ee7f001c3993fe72b6572963d4d8b6c76"
+            "url": "https://cdn.jsdelivr.net/gh/byh-playground/bloom-gamekit@2b82908b1c7680033290bad7985ff5fd55e76098/interpolation.js",
+            "sha256": "a84598c3af4dcf6452e101cf182f989ecedd65ee0c311c9ec103ea0b6da17e7f"
         },
         "rollback": {
-            "url": "https://cdn.jsdelivr.net/gh/byh-playground/bloom-gamekit@68456934188ff73905d6de0597b8733eec1641eb/rollback.js",
-            "sha256": "82580c7ab4e6b76554e15f09eac21cbc703a23760743c69368fe288f8f058fd5"
+            "url": "https://cdn.jsdelivr.net/gh/byh-playground/bloom-gamekit@2b82908b1c7680033290bad7985ff5fd55e76098/rollback.js",
+            "sha256": "d83d81cbfeba9b7d7ff235cb52fc429e1b182af2140db375657fde034d74f061"
         },
         "transport": {
-            "url": "https://cdn.jsdelivr.net/gh/byh-playground/bloom-gamekit@68456934188ff73905d6de0597b8733eec1641eb/transport.js",
-            "sha256": "883db0ae044214a9cee89adefb454d83afde004a29a3360557950856252c3868"
+            "url": "https://cdn.jsdelivr.net/gh/byh-playground/bloom-gamekit@2b82908b1c7680033290bad7985ff5fd55e76098/transport.js",
+            "sha256": "f9a50846ff8d4f2010ac6d5151632fd9a7676f8a2b6961e997815a6179e3f074"
         },
         "audio": {
-            "url": "https://cdn.jsdelivr.net/gh/byh-playground/bloom-gamekit@68456934188ff73905d6de0597b8733eec1641eb/audio.js",
+            "url": "https://cdn.jsdelivr.net/gh/byh-playground/bloom-gamekit@2b82908b1c7680033290bad7985ff5fd55e76098/audio.js",
             "sha256": "26fc20f2e7536efadb11f43fb03edd68d638781668576eab28da84403f2b12e6"
         },
         "presentation-events": {
-            "url": "https://cdn.jsdelivr.net/gh/byh-playground/bloom-gamekit@68456934188ff73905d6de0597b8733eec1641eb/presentation-events.js",
+            "url": "https://cdn.jsdelivr.net/gh/byh-playground/bloom-gamekit@2b82908b1c7680033290bad7985ff5fd55e76098/presentation-events.js",
             "sha256": "ec7b4b9f92d72ada76e98e4c64179ac868c36b51012ff49c2ce608dbab4d04eb"
         },
         "deterministic": {
-            "url": "https://cdn.jsdelivr.net/gh/byh-playground/bloom-gamekit@68456934188ff73905d6de0597b8733eec1641eb/deterministic.js",
-            "sha256": "540b85c7dbd6eaba6724d82e4865c2784c68e799e75390ea1a56d20433fbe0ec"
+            "url": "https://cdn.jsdelivr.net/gh/byh-playground/bloom-gamekit@2b82908b1c7680033290bad7985ff5fd55e76098/deterministic.js",
+            "sha256": "fa267aa2732e6cad497d642e4fbe651441aca281c288df02ef517b7bae264e5b"
         },
         "object-pool": {
-            "url": "https://cdn.jsdelivr.net/gh/byh-playground/bloom-gamekit@68456934188ff73905d6de0597b8733eec1641eb/object-pool.js",
+            "url": "https://cdn.jsdelivr.net/gh/byh-playground/bloom-gamekit@2b82908b1c7680033290bad7985ff5fd55e76098/object-pool.js",
             "sha256": "4291d6d90f23b47024153e2d2db9e1af7f8b78586c8c0ee279621d42dc54f10b"
         },
         "scenario": {
-            "url": "https://cdn.jsdelivr.net/gh/byh-playground/bloom-gamekit@68456934188ff73905d6de0597b8733eec1641eb/scenario.js",
+            "url": "https://cdn.jsdelivr.net/gh/byh-playground/bloom-gamekit@2b82908b1c7680033290bad7985ff5fd55e76098/scenario.js",
             "sha256": "396e41ccff13b09cf4405985a05ad68a8dce198f1541ce196a58a1e917a4640d"
         },
         "debug-tools": {
-            "url": "https://cdn.jsdelivr.net/gh/byh-playground/bloom-gamekit@68456934188ff73905d6de0597b8733eec1641eb/debug-tools.js",
-            "sha256": "a0856426d7602ae54cbfd98923a26a03cab39009955311b9a168d27f31019373"
+            "url": "https://cdn.jsdelivr.net/gh/byh-playground/bloom-gamekit@2b82908b1c7680033290bad7985ff5fd55e76098/debug-tools.js",
+            "sha256": "96b9093223d84938633ff70fdec2234c443b0dc6462b4f06341986cb42b4dad5"
         },
         "save": {
-            "url": "https://cdn.jsdelivr.net/gh/byh-playground/bloom-gamekit@68456934188ff73905d6de0597b8733eec1641eb/save.js",
+            "url": "https://cdn.jsdelivr.net/gh/byh-playground/bloom-gamekit@2b82908b1c7680033290bad7985ff5fd55e76098/save.js",
             "sha256": "540b2af25e91bd6b5683c3ae8f80484a951baea9dc90452233dd72c26a4696ed"
         },
         "pwa": {
-            "url": "https://cdn.jsdelivr.net/gh/byh-playground/bloom-gamekit@68456934188ff73905d6de0597b8733eec1641eb/pwa.js",
-            "sha256": "295b5918d9c6c92d2b973496019bb4c108dd36372ea93af55d1e5eccb4259b97"
+            "url": "https://cdn.jsdelivr.net/gh/byh-playground/bloom-gamekit@2b82908b1c7680033290bad7985ff5fd55e76098/pwa.js",
+            "sha256": "02a6dfc400fcdae847b6e5dfc0ec19ecbe8144ecf77ecfe15f20981310693022"
         },
         "i18n": {
-            "url": "https://cdn.jsdelivr.net/gh/byh-playground/bloom-gamekit@68456934188ff73905d6de0597b8733eec1641eb/i18n.js",
+            "url": "https://cdn.jsdelivr.net/gh/byh-playground/bloom-gamekit@2b82908b1c7680033290bad7985ff5fd55e76098/i18n.js",
             "sha256": "e4523ccf348c313bbc9242f03dc376d79bc17940d8349494ddf35866c49bb995"
         },
         "metrics": {
-            "url": "https://cdn.jsdelivr.net/gh/byh-playground/bloom-gamekit@68456934188ff73905d6de0597b8733eec1641eb/metrics.js",
+            "url": "https://cdn.jsdelivr.net/gh/byh-playground/bloom-gamekit@2b82908b1c7680033290bad7985ff5fd55e76098/metrics.js",
             "sha256": "6c64b88b29c72cd65eb3137f046174d8932ca39a0082a09645937891093499c0"
         },
         "navigation": {
-            "url": "https://cdn.jsdelivr.net/gh/byh-playground/bloom-gamekit@68456934188ff73905d6de0597b8733eec1641eb/navigation.js",
+            "url": "https://cdn.jsdelivr.net/gh/byh-playground/bloom-gamekit@2b82908b1c7680033290bad7985ff5fd55e76098/navigation.js",
             "sha256": "89d5bdaa88775e87891e59ad02f3ba4005f3bec0739a224ea6994eb32cfcc5c6"
         },
         "three-kit": {
-            "url": "https://cdn.jsdelivr.net/gh/byh-playground/bloom-gamekit@68456934188ff73905d6de0597b8733eec1641eb/three-kit.js",
-            "sha256": "ba9f09f2c22c31a4425611b71653f157a7408b2caf1c21a24eaf346014f4a2e4"
+            "url": "https://cdn.jsdelivr.net/gh/byh-playground/bloom-gamekit@2b82908b1c7680033290bad7985ff5fd55e76098/three-kit.js",
+            "sha256": "d60d90ebe38b0b30b9509ba8d3cfe22edbca3148f9484872924fb0c940841499"
         }
     },
     "tools": {
         "pwa-build": {
-            "url": "https://cdn.jsdelivr.net/gh/byh-playground/bloom-gamekit@68456934188ff73905d6de0597b8733eec1641eb/pwa-build.mjs",
-            "sha256": "f4f213c2bec77e4cce2c6fa64434d127b09d382f75b487c9a55750bac1bea80f",
+            "url": "https://cdn.jsdelivr.net/gh/byh-playground/bloom-gamekit@2b82908b1c7680033290bad7985ff5fd55e76098/pwa-build.mjs",
+            "sha256": "987073c67cc6637f69e49205ddc721ea2d9fed66efb22b7166d957bc0caf5339",
             "file": "scripts/vendor/gamekit/pwa-build.mjs"
         },
         "debug-scene": {
-            "url": "https://cdn.jsdelivr.net/gh/byh-playground/bloom-gamekit@68456934188ff73905d6de0597b8733eec1641eb/debug-scene.mjs",
+            "url": "https://cdn.jsdelivr.net/gh/byh-playground/bloom-gamekit@2b82908b1c7680033290bad7985ff5fd55e76098/debug-scene.mjs",
             "sha256": "639d8b5f8fef382ce26d0c92485c731baf5b8212a93b4374df8f2b7ef982b90c",
             "file": "scripts/vendor/gamekit/debug-scene.mjs"
         }
@@ -87,5 +87,15 @@
     "external": {
         "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js",
         "rapier": "https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.21.0/dist/rapier.mjs"
+    },
+    "assets": {
+        "simulation-host-worker": {
+            "url": "https://cdn.jsdelivr.net/gh/byh-playground/bloom-gamekit@2b82908b1c7680033290bad7985ff5fd55e76098/simulation-host-worker.js",
+            "sha256": "3c02962c933f83d21c74cb93a35757b6e3c1b9f2da65604569458e2ce60668d3"
+        },
+        "simulation-host": {
+            "url": "https://cdn.jsdelivr.net/gh/byh-playground/bloom-gamekit@2b82908b1c7680033290bad7985ff5fd55e76098/simulation-host.js",
+            "sha256": "3612e936976a9e49d3efefca4659e1fb22c4c558e23b6ccc4004c59f67b23f1b"
+        }
     }
 }

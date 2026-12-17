@@ -1,10 +1,13 @@
 // Source validation only: no game execution, generated app, or test fixture.
 const fs = require('node:fs');
+const crypto = require('node:crypto');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const root = path.resolve(__dirname, '..');
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-const map = JSON.parse(html.match(/<script type="importmap">([\s\S]*?)<\/script>/)[1]).imports;
+const { imports: map, integrity } = JSON.parse(
+    html.match(/<script type="importmap">([\s\S]*?)<\/script>/)[1],
+);
 const lock = JSON.parse(fs.readFileSync(path.join(root, 'gamekit.lock.json')));
 function requireCondition(value, message) {
     if (!value) throw Error(message);
@@ -29,7 +32,11 @@ for (const directory of ['src', 'scripts', 'tests']) {
                     `Missing ${specifier} from ${file}`,
                 );
             else {
-                requireCondition(map[specifier], `Unmapped import ${specifier}`);
+                const workerImport =
+                    specifier.startsWith('@bloom-gamekit/') &&
+                    name.startsWith('runtime/authority-') &&
+                    lock.assets[specifier.slice('@bloom-gamekit/'.length)];
+                requireCondition(map[specifier] || workerImport, `Unmapped import ${specifier}`);
                 used.add(specifier);
             }
         }
@@ -47,6 +54,8 @@ for (const [name, entry] of Object.entries(lock.modules)) {
         `GameKit link drift: ${name}`,
     );
     requireCondition(/^[a-f0-9]{64}$/.test(entry.sha256), `Missing digest: ${name}`);
+    const sri = 'sha256-' + Buffer.from(entry.sha256, 'hex').toString('base64');
+    requireCondition(integrity?.[entry.url] === sri, `GameKit import integrity drift: ${name}`);
     requireCondition(used.has(alias), `Unused dependency: ${name}`);
 }
 // Node 도구(pwa-build.mjs)는 저장소에 복사본을 두고 같은 dist commit·SHA-256에 고정한다.
@@ -55,7 +64,7 @@ for (const [name, entry] of Object.entries(lock.tools)) {
         entry.url.includes('@' + lock.distCommit + '/'),
         `GameKit tool drift: ${name}`,
     );
-    const digest = require('node:crypto')
+    const digest = crypto
         .createHash('sha256')
         .update(fs.readFileSync(path.join(root, entry.file)))
         .digest('hex');

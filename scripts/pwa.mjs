@@ -20,6 +20,7 @@ await buildPwa({
     startUrl: './',
     scope: './',
     siteUrl: 'https://byh-playground.github.io/bloom-takraw/',
+    crossOriginIsolation: true,
     html: 'index.html',
     out: '.',
     check: process.argv.includes('--check'),

@@ -1,4 +1,4 @@
-import { TAKRAW_ID, TAKRAW_TIMING_GRADES } from './game.js';
+import { TAKRAW_ID, TAKRAW_TIMING_GRADES, TAKRAW_VERSION } from './game.js';
 
 // 발차기 한 번은 네 층이다. 낮은 쿵(thump)은 무게를, 중음 몸통(body, 삼각파)은 작은 스피커에서도 들리는 울림을,
 // 슬랩(slap)과 클릭(click)은 발이 공에 닿는 순간의 "탁"을 맡는다. 공 속도가 세질수록 모든 층이 커지고 길어지고 밝아진다.
@@ -188,14 +188,14 @@ const TAKRAW_RUNTIME = Object.freeze({
         // 워커가 이 시간(ms) 동안 다음 장면을 보내지 않으면 리플레이를 끝내고 경기를 이어 간다.
         stallMs: 1000,
     },
-    // maxCatchupMs: 한 번의 루프 깨움에서 따라잡는 시뮬레이션 시간 상한(ms). 롤백 세션 프로필의 maxCatchupSteps(틱 수)로는 올림해 넘긴다(runtime/match-setup.js).
+    // maxCatchupMs: 한 번의 루프 깨움에서 따라잡는 시뮬레이션 시간 상한(ms). 롤백 세션 프로필의 maxCatchupSteps(틱 수)로는 올림해 넘긴다(runtime/authority-profile.js).
     // baseHz는 tickRate(config/game.js)·inputHz로 나누어떨어져야 한다(gamekit simloop clockRates).
     // minFrameHz: 그리는 빈도의 최소 목표. 화면 주사 k번마다 한 번 그리고, k는 빈도가 이 값 이상으로 남는 가장 큰 정수다
     // (60·90 Hz 화면은 매번, 120·144·165 Hz는 2번마다 = 60·72·82.5 fps). 화면 주사율로 정해지므로 baseHz의 약수일 필요가 없다(gamekit FramePacer).
     clock: { baseHz: 120, inputHz: 60, minFrameHz: 60, maxCatchupMs: 66 },
     network: {
-        // 신호 릴레이에서 방을 찾는 이름공간(게임 식별자). 다른 게임과 방 코드가 섞이지 않게 한다.
-        namespace: TAKRAW_ID,
+        // 신호 릴레이에서 방을 찾는 이름공간(게임 식별자). 다른 게임·버전과 방 코드가 섞이지 않게 한다.
+        namespace: `${TAKRAW_ID}:${TAKRAW_VERSION}`,
         // 온라인·로컬 롤백 세션이 두 피어와 맞추는 초기 시드(createRoomSession). 경기 변주 시드와는 별개다.
         sessionSeed: 7,
         timeout: 45000,
@@ -217,7 +217,7 @@ const TAKRAW_RUNTIME = Object.freeze({
         ],
         transitionTimeout: 20000,
         reconnectGrace: 90000,
-        // 롤백·입력 지연·체크섬은 ms로 적고, 틱 개수를 요구하는 롤백 세션 프로필에 넘길 때 올림한다(runtime/match-setup.js).
+        // 롤백·입력 지연·체크섬은 ms로 적고, 틱 개수를 요구하는 롤백 세션 프로필에 넘길 때 올림한다(runtime/authority-profile.js).
         // rollbackWindowMs: 되돌려 다시 계산할 수 있는 가장 먼 과거, historyMs: 보관하는 상태 기록 길이(롤백 창보다 길어야 한다).
         // inputDelayMs: 온라인 입력 지연 기본값·최대값, checksumIntervalMs: 두 피어가 상태를 비교하는 간격.
         rollbackWindowMs: 400,

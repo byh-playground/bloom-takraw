@@ -34,5 +34,18 @@ function check(command, args) {
 }
 if (prettier.length) check('prettier', ['--check', '--ignore-unknown', ...prettier]);
 if (eslint.length) check('eslint', ['--no-warn-ignored', ...eslint]);
+const authorityChanged = changed.some((file) =>
+    /^(?:src\/(?:simulation\/|motion\/|config\/|vendor\/|runtime\/authority-)|scripts\/simulation-assets\.mjs$|gamekit\.lock\.json$|package-lock\.json$)/.test(
+        file,
+    ),
+);
+execFileSync(
+    process.execPath,
+    [authorityChanged ? 'scripts/simulation-assets.mjs' : 'scripts/pwa-release.mjs', '--check'],
+    { stdio: 'inherit' },
+);
+if (authorityChanged) {
+    execFileSync(process.execPath, ['scripts/pwa-release.mjs', '--check'], { stdio: 'inherit' });
+}
 execFileSync(process.execPath, ['scripts/check-page-i18n.cjs'], { stdio: 'inherit' });
 console.log('Changed files: ' + changed.length);

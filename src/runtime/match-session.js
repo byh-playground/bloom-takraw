@@ -1,6 +1,4 @@
-import { createLoop, createDeadlineScheduler } from '@bloom-gamekit/simloop';
-import { createRoomSession } from '@bloom-gamekit/rollback';
-import { TAKRAW_VERSION } from '../config/game.js';
+import { TakrawAuthorityClient } from './authority-client.js';
 import { TAKRAW_MODE_POLICY, TAKRAW_RUNTIME } from '../config/runtime.js';
 import { TAKRAW_MODES } from '../simulation/modes.js';
 import { takrawEncodeIdentity, takrawIdentitySchools } from '../simulation/identity.js';
@@ -10,17 +8,17 @@ import { MatchEventJournal } from './match-events.js';
 import { HighlightController } from './highlight-controller.js';
 import { takrawHudModel, HudClock } from './hud-model.js';
 import { TrainingRecord, PerfSummary } from './usage-metrics.js';
-import { takrawMatchSetup, takrawSessionProfile } from './match-setup.js';
+import { takrawMatchSetup } from './match-setup.js';
 
 /**
- * 경기 세션 하나의 수명주기: 모드·일시정지·실패·세션 세대(run)·rollback 세션·시뮬 루프·deadline pump·최신 뷰·대기 명령,
+ * 경기 세션 하나의 수명주기: 모드·일시정지·실패·세션 세대(run)·권위 런타임의 표시 상태·대기 명령,
  * 관전 시드·반복 지점, 도장깨기 상대, 확인용 시드, 입력 관찰 예약, 시뮬 시간 통계(stats), HUD 시계를 소유한다(DEV-001).
  * 표시 통로(PresentationFeed)·경기 이벤트(MatchEventJournal)·득점 리플레이(HighlightController)도 세션이 만들고 쓴다.
  *
  * 부팅 순서 때문에 두 단계로 준비한다. 생성자는 화면·물리가 없어도 되는 의존만 받고(UI 콜백이 세션 메서드를 바로 가리킬 수 있게),
  * attach()가 부팅 끝에 화면(ui)·게임·뷰·코덱·오디오·입력을 받아 표시 통로와 이벤트 저널을 만든다. 준비 전 경기는 열리지 않는다(canStart).
  *
- * run은 stop()마다 올라가 이전 세션의 비동기 콜백(세션 이벤트·pump·관전 재시작·방 만들기)을 무효로 만든다.
+ * run은 stop()마다 올라가 이전 세션의 비동기 콜백(세션 이벤트·관전 재시작·방 만들기)을 무효로 만든다.
  * 위 계층 상태는 조회 함수로만 읽는다: getClub()·isReady()·isDisposed(). 위로 보내는 명령은 publishClub()·clearStatus()다.
  */
 class MatchSession {
@@ -56,9 +54,7 @@ class MatchSession {
         this.clearStatus = clearStatus;
 
         this.ui = null;
-        this.game = null;
         this.view = null;
-        this.codec = null;
         this.audio = null;
         this.input = null;
         this.feed = null;
@@ -69,8 +65,6 @@ class MatchSession {
         this.failed = false;
         this.run = 0;
         this.session = null;
-        this.loop = null;
-        this.pump = null;
         this.latestView = null;
         this.pendingCommands = [];
         this.identitySent = false; // 온라인에서 내 팀 이름·학교를 이 세션에서 이미 알렸는지
@@ -84,7 +78,16 @@ class MatchSession {
         this.observationPending = false;
         this.releasing = false;
         this.stats = { frames: 0, steps: 0, simulationMs: 0, maxSimulationMs: 0, backlogDrops: 0 };
-        this.simBegin = 0; // frame()가 loop.frame을 부르기 직전의 시각(진단 stage sim의 시작)
+        this.surface = { team: 0, input: null, replay: null };
+        this.authority = new TakrawAuthorityClient({
+            onFrame: (latestView, stamp, team) => {
+                this.surface.team = team;
+                this.latestView = latestView;
+                this.feed.capture(latestView, stamp);
+            },
+            onEvent: (type, value) => this.onAuthority(type, value),
+            onError: (error) => this.simulationFailed(error),
+        });
         this.hud = new HudClock();
         this.highlight = new HighlightController({
             time,
@@ -92,22 +95,15 @@ class MatchSession {
             snapCamera: () => this.view.snapCamera(),
             onPlaybackChange: (active) => {
                 this.releaseControls();
-                this.loop?.resetTiming();
-                if (active) this.pump?.stop();
-                else if (!this.paused) {
-                    this.pump?.start();
-                    this.pump?.wake();
-                }
+                this.authority.send('hold', { paused: this.paused, highlight: active });
             },
         });
     }
 
     /** 부팅 끝: 화면·게임·뷰·코덱·오디오·입력을 받고 표시 통로와 경기 이벤트 저널을 만든다. */
-    attach({ ui, game, view, codec, audio, input }) {
+    attach({ ui, view, audio, input }) {
         this.ui = ui;
-        this.game = game;
         this.view = view;
-        this.codec = codec;
         this.audio = audio;
         this.input = input;
         this.feed = new PresentationFeed({ stepMs: 1000 / this.config.simulation.tickRate });
@@ -121,12 +117,10 @@ class MatchSession {
         });
     }
 
-    /** 처음 화면 뒤에 보이는 빈 코트. 부팅 끝에 한 번. */
-    showIdleCourt() {
-        this.game.reset('match');
-        this.refreshView();
+    /** 처음 화면도 경기와 같은 GameKit 호스트에서 받은 표시 상태만 그린다. */
+    async showIdleCourt() {
         this.resetPresentation();
-        this.feed.capture(this.latestView);
+        await this.authority.readInitialCourt(this.run);
     }
 
     get watchSeed() {
@@ -141,11 +135,6 @@ class MatchSession {
         return this.events?.lastContact ?? null;
     }
 
-    /** 최신 뷰 캐시를 다시 읽는다. 갱신 시점: load·applyMembership·step·reconciled·membership-committed·recovered·경기 시작·처음 화면. */
-    refreshView() {
-        this.latestView = this.game.getView();
-    }
-
     canStart(nextMode) {
         if (!this.isReady() || this.isDisposed() || this.failed) return false;
         const policy = TAKRAW_MODE_POLICY[nextMode];
@@ -154,9 +143,7 @@ class MatchSession {
     }
 
     localTeam() {
-        const session = this.session;
-        if (!session || !TAKRAW_MODE_POLICY[this.mode]?.room) return 0;
-        return this.game.teamById?.[session.localPlayerId] ?? 0;
+        return this.surface.team;
     }
 
     controlsAllowed() {
@@ -180,38 +167,41 @@ class MatchSession {
         this.releasing = true;
         try {
             this.clearDeviceState();
-            this.loop?.releaseInput();
+            this.surface.input = null;
+            this.authority.send('release');
         } finally {
             this.releasing = false;
         }
     }
 
     observeSoon() {
-        if (!this.loop || this.observationPending || this.isDisposed()) return;
+        if (!this.mode || this.observationPending || this.isDisposed()) return;
         this.observationPending = true;
         queueMicrotask(() => {
             this.observationPending = false;
-            if (!this.loop || this.isDisposed()) return;
-            try {
-                this.loop.observeInput(performance.now());
-                this.pump?.wake();
-            } catch (error) {
-                this.simulationFailed(error);
-            }
+            if (this.mode && !this.isDisposed()) this.sendInput();
         });
     }
 
-    /** 탭이 다시 보일 때 시뮬 시계를 지금에 맞춘다. */
-    resyncClock() {
-        this.loop?.resetTiming();
-        this.pump?.rebase();
-        this.pump?.wake();
+    sendInput() {
+        if (!this.session?.ready || this.session.failure) return;
+        const value = this.getInput();
+        if (
+            value.commands.length ||
+            !this.surface.input ||
+            value.input.some((byte, index) => byte !== this.surface.input[index])
+        ) {
+            this.surface.input = value.input.slice();
+            this.authority.send('input', value);
+        }
     }
 
-    /** 온라인 인원이 바뀌었다: 시뮬 시계를 다시 잡고 눌린 조작을 놓는다. */
+    resyncClock() {
+        this.authority.send('clock-reset');
+    }
+
     resyncAfterRoster() {
-        this.loop?.resetTiming();
-        this.pump?.rebase();
+        this.resyncClock();
         this.releaseControls();
     }
 
@@ -270,21 +260,16 @@ class MatchSession {
         this.events.forgetContact();
     }
 
-    maintainNetwork(now = performance.now(), force = false) {
-        if (!TAKRAW_MODE_POLICY[this.mode]?.room || !this.session) return;
-        this.net.maintain(this.session, now, force);
-    }
-
     observeMatchResult() {
         this.rewards.observe({ mode: this.mode, state: this.latestView?.state });
     }
 
-    observeMetricsMatch() {
+    observeMetricsMatch(state = this.latestView?.state) {
         if (this.isDisposed()) return;
         this.observeUsageMetrics();
         this.record.observe({
             session: this.session,
-            state: this.latestView?.state,
+            state,
             mode: this.mode,
             schoolId: () => this.rewards.schoolId,
             localTeam: () => this.localTeam(),
@@ -310,7 +295,7 @@ class MatchSession {
             mode: this.mode,
             team: this.localTeam(),
             watchSeed: this.watch.seed,
-            tick: this.game.state.tick,
+            tick: this.latestView?.state.tick ?? 0,
             matchReward: this.rewards.hudReward(),
             campaignSchoolId: this.rewards.schoolId || null,
             connection: this.net.snapshot.message,
@@ -371,45 +356,36 @@ class MatchSession {
         if (this.hud.due(now, this.mode) && this.mode) this.ui.update(this.hudModel());
     }
 
-    /**
-     * 그리기 주기의 한 프레임: 입력 관찰 → 밀린 틱 진행 → 그리기(`loop.frame`). 세션이 없으면 직접 그린다. 예외는 실행 실패로 처리한다.
-     * 틱은 deadline pump와 이 콜백이 같은 루프(누적 시간 하나)를 나눠 진행한다. 터치 직후 브라우저가 타이머를 늦게 실행해도
-     * 화면이 보이는 동안은 프레임마다 그 프레임 시각까지 밀린 틱을 따라잡는다. 진행 조건(canAdvance)·따라잡기 상한은 두 경로가 같다.
-     * 진단 stage `sim`은 이 시각부터 그리기 콜백(createSimLoop의 render)이 시작될 때까지(입력 관찰·틱 진행)다.
-     */
+    /** 창은 GameKit 표시 슬롯을 읽고 입력을 전달할 뿐, 경기 틱은 진행하지 않는다. */
     frame(frameTimeMs) {
-        const view = this.view;
-        view.beginFrame();
+        this.view.beginFrame();
         try {
-            const loop = this.loop;
-            if (loop) {
-                this.simBegin = performance.now();
-                loop.frame(frameTimeMs);
-            } else this.render(frameTimeMs);
+            this.authority.readFrame();
+            this.sendInput();
+            this.render(frameTimeMs);
         } catch (error) {
             this.simulationFailed(error);
         } finally {
-            view.endFrame();
+            this.view.endFrame();
         }
     }
 
-    /**
-     * 확인용 장면: 가상 시계로 틱을 직접 진행한다. 틱 사이에 그리지 않으므로 그 시각의 프레임을 읽어 표시 시계를 흘린다
-     * (보간 표시 시계는 프레임 읽기로만 흐른다. 읽지 않으면 틱만 쌓이고 표시가 실제 진행과 다른 시점에 머문다).
-     */
-    pulse(now) {
+    async pulse(now) {
         this.feed.frame(now);
-        this.loop.pulse(now, { render: false, input: false });
+        await this.authority.request('pulse', { stamp: now });
     }
 
-    /** 확인용 장면: 실시간 진행(deadline pump)을 멈춘다. */
-    freezeRealtime() {
-        this.pump.stop();
+    freezeRealtime(stamp) {
+        return this.authority.request('manual', { stamp });
     }
 
-    /** 부팅 실패: 실시간 진행을 멈춘다. */
     stopPump() {
-        this.pump?.stop();
+        this.authority.send('stop');
+    }
+
+    async stateHash(tick) {
+        const result = await this.authority.request('diagnose', { tick });
+        return result.hash;
     }
 
     simulationFailed(error, kind = 'simulation') {
@@ -417,8 +393,7 @@ class MatchSession {
         this.failed = true;
         const value = this.recordError(error, 'simulation', 'fatal');
         this.trackFailure('fault', kind, 'fail');
-        this.pump?.stop();
-        this.loop?.stop();
+        this.authority.send('stop');
         this.releaseControls();
         if (TAKRAW_MODE_POLICY[this.mode]?.room) {
             this.net.set({ state: 'error', message: RUNTIME.netStopped() });
@@ -428,18 +403,17 @@ class MatchSession {
     }
 
     /**
-     * 세션을 멈춘다: 연결 정리(net.reset) → 세대 올리기 → 조작 해제 → pump·루프 정지 → 세션 닫기 → 방 닫기 → 이벤트·리플레이 정리.
+     * 세션을 멈춘다: 연결 정리(net.reset) → 조작 해제 → 세대 변경과 권위 세션 종료 → 방 닫기 → 이벤트·리플레이 정리.
      * 방은 세션이 쓰고 있으므로 세션을 닫은 뒤 닫는다.
      */
     stop({ preserveResume = false } = {}) {
         this.net.reset({ preserveResume });
         this.run += 1;
         this.releaseControls();
-        this.pump?.stop();
-        this.loop?.stop();
-        this.pump = null;
-        this.loop = null;
-        this.session?.close();
+        this.authority.setGeneration(this.run);
+        this.authority.send('stop');
+        this.surface.input = null;
+        this.surface.replay = null;
         this.session = null;
         this.net.closeRoom();
         this.events?.close();
@@ -458,15 +432,11 @@ class MatchSession {
             feed.invalidate('rollback');
         } else if (event.type === 'reconciled') {
             events.endRollback();
-            this.refreshView();
             feed.invalidate('rollback');
         } else if (event.type === 'membership-committed' || event.type === 'recovered') {
             events.replace();
-            this.refreshView();
             feed.invalidate('reset');
             if (event.type === 'membership-committed') this.record.membershipCommitted();
-            this.loop?.resetTiming();
-            this.pump?.rebase();
         }
         if (
             [
@@ -485,79 +455,66 @@ class MatchSession {
             this.simulationFailed(new Error(event.reason || event.type), 'desync');
     }
 
-    /** rollback 세션이 부르는 게임 어댑터. 호출 순서(특히 step)는 네트워크·경기 기록 바이트와 이어져 있어 바꾸지 않는다. */
-    sessionAdapter(online) {
-        const { game, codec, highlight, stats } = this;
-        let firstCheckpointReadback = true;
-        return {
-            saveInto: (out) => codec.encodeInto(game.save(), out),
-            load: (bytes) => {
-                const data = codec.decode(bytes);
-                if (!game.validate(data)) throw new Error('Invalid Takraw snapshot');
-                game.load(data);
-                highlight.reset();
-                if (online && firstCheckpointReadback) {
-                    firstCheckpointReadback = false;
-                    const replay = codec.encode(game.save());
-                    const identical =
-                        bytes.length === replay.length &&
-                        bytes.every((value, index) => value === replay[index]);
-                    const actual = identical ? data : codec.decode(replay);
-                    const physicalSame =
-                        data.physics.snapshot.length === actual.physics.snapshot.length &&
-                        data.physics.snapshot.every(
-                            (value, index) => value === actual.physics.snapshot[index],
-                        );
-                    this.net.event(
-                        identical ? 'checkpoint-verified' : 'checkpoint-mismatch',
-                        `physics=${physicalSame ? 'equal' : 'different'} bytes=${bytes.length}/${replay.length}`,
-                    );
-                }
-                this.refreshView();
-                this.feed.invalidate('reset');
-            },
-            validateSnapshot(bytes) {
-                try {
-                    return game.validate(codec.decode(bytes));
-                } catch {
-                    return false;
-                }
-            },
-            applyMembership: (change) => {
-                game.applyMembership(change);
-                highlight.reset();
-                this.refreshView();
-            },
-            step: (context) => {
-                const begin = performance.now();
-                highlight.anchorIfNeeded(game, codec, this.mode);
-                game.step(context);
-                this.refreshView();
-                this.events.emit(context, this.latestView);
-                highlight.record(context, this.latestView);
-                const elapsed = performance.now() - begin;
-                // 프레임 행(view.frameMetrics): 진행 틱과 롤백 재계산 틱을 나눠 세고, 접촉은 처음 진행한 틱에서만 센다.
-                const metrics = this.view.frameMetrics;
-                if (context.resimulating) metrics.count('resim', 1);
-                else {
-                    metrics.count('ticks', 1);
-                    let touches = 0;
-                    for (const event of this.latestView.events)
-                        if (event.type === 'touch') touches += 1;
-                    if (touches) metrics.count('touch', touches);
-                }
-                stats.steps += 1;
-                stats.simulationMs += elapsed;
-                stats.maxSimulationMs = Math.max(stats.maxSimulationMs, elapsed);
-            },
-        };
+    /** 신뢰 레인: 상태와 리플레이 입력을 슬롯에 싣지 않아 그리기가 늦어도 처리한다. */
+    onAuthority(type, value) {
+        if (type === 'session') {
+            const first = !this.session;
+            if (first) {
+                this.session = {
+                    room: this.net.room,
+                    exportReplay: () => this.surface.replay,
+                    getStateHash: (tick) => this.stateHash(tick),
+                };
+            }
+            Object.assign(this.session, value);
+            if (first) {
+                if (TAKRAW_MODE_POLICY[this.mode]?.room) this.net.sessionOpened(this.session);
+                else this.record.start({ session: this.session, mode: this.mode });
+            }
+            this.sendInput();
+        } else if (type === 'session-event') this.onSessionEvent(value, this.run);
+        else if (type === 'step') {
+            const { frame, view } = value;
+            this.events.emit(frame, view);
+            this.highlight.record(frame, view);
+            if (frame.resimulating) this.view.frameMetrics.count('resim', 1);
+            else {
+                this.view.frameMetrics.count('ticks', 1);
+                const touches = view.events.filter((event) => event.type === 'touch').length;
+                if (touches) this.view.frameMetrics.count('touch', touches);
+            }
+        } else if (type === 'replay-anchor') this.highlight.anchor(value);
+        else if (type === 'replay-reset') this.highlight.reset();
+        else if (type === 'match-finished') {
+            this.surface.replay = value.replay;
+            this.observeMetricsMatch(value.state);
+        } else if (type === 'advance') {
+            this.authority.readFrame();
+            Object.assign(this.stats, value);
+            this.events.confirm(this.session);
+            this.observeMatchResult();
+            if (this.latestView?.state.phase !== 'finished') this.surface.replay = null;
+            if (this.latestView?.state.phase !== 'finished' || this.surface.replay)
+                this.observeMetricsMatch();
+            this.observeWatchLoop(this.run);
+            this.highlight.tryBegin(this.mode);
+        } else if (type === 'checkpoint') {
+            this.net.event(
+                value.identical ? 'checkpoint-verified' : 'checkpoint-mismatch',
+                `physics=${value.identical ? 'equal' : 'unverified'} bytes=${value.before}/${value.after}`,
+            );
+        } else if (type === 'error') {
+            const error = new Error(value.message);
+            error.name = value.name;
+            error.stack = value.stack;
+            this.simulationFailed(error);
+        }
     }
 
-    open(nextMode, capability, token) {
-        const { game, view } = this;
+    open(nextMode, capability, token, manual = false) {
+        const { view } = this;
         this.mode = nextMode;
-        const policy = TAKRAW_MODE_POLICY[nextMode],
-            flags = TAKRAW_MODES[nextMode];
+        const policy = TAKRAW_MODE_POLICY[nextMode];
         const recorded = this.record.begin(nextMode);
         this.trainingRecord.reset();
         this.watch.point = { tick: null, restarting: false };
@@ -576,123 +533,18 @@ class MatchSession {
         this.audio?.setBackground(TAKRAW_RUNTIME.bgm.levelRampMs);
         if (policy.rewards) this.rewards.begin({ schoolId: this.campaignSchoolId });
         else this.rewards.clear();
-        game.setTeams(setup.home, setup.away);
-        game.setTemperaments(setup.temperaments);
-        game.reset(nextMode, undefined, setup.seed);
-        this.refreshView();
         this.resetPresentation();
         this.events.replace();
-        const online = policy.room;
-        const session = this.createSession(online, capability, recorded, token);
-        this.session = session;
-        // 상대를 기다리는 경기(온라인)의 시작은 두 사람이 모였을 때(identitySent) record.start가 남긴다.
-        if (!flags.waitsForPeers) this.record.start({ session, mode: nextMode });
-        const loop = this.createSimLoop(session, token, flags, policy);
-        this.loop = loop;
-        this.pump = this.createPump(token, flags);
-        this.feed.capture(this.latestView);
-        loop.observeInput(performance.now());
-        this.pump.start();
+        this.identitySent = false;
+        this.authority.open(token, { mode: nextMode, setup, recorded, manual }, capability);
         this.clearStatus();
-        if (online) this.net.sessionOpened(session);
-        else {
+        if (!policy.room) {
             this.ui.showGame(nextMode);
             this.ui.canvas.focus({ preventScroll: true });
             this.net.set({ state: 'idle', code: '', message: '', count: 0 });
         }
         this.hud.invalidate();
         this.audio.unlock();
-    }
-
-    /** open 1단계: 롤백 세션을 만든다. 온라인은 방(capability)에 붙고, 혼자 하는 경기는 지연 없는 로컬 세션이다. */
-    createSession(online, capability, recorded, token) {
-        const { config } = this;
-        const adapter = this.sessionAdapter(online);
-        const profile = takrawSessionProfile({ online, time: this.time });
-        this.identitySent = false;
-        return createRoomSession({
-            mode: online ? 'online' : 'local',
-            ...(online ? { room: capability } : { localPlayerId: 'local', localFastPath: true }),
-            simulationVersion: TAKRAW_VERSION,
-            seed: TAKRAW_RUNTIME.network.sessionSeed,
-            inputSize: config.input.size,
-            adapter,
-            profile,
-            recordReplay: recorded,
-            membership: {
-                maxPlayers: 2,
-                transitionTimeoutMs: TAKRAW_RUNTIME.network.transitionTimeout,
-                reconnectGraceMs: TAKRAW_RUNTIME.network.reconnectGrace,
-                maxCatchupSteps: profile.maxCatchupSteps,
-            },
-            onEvent: (event) => this.onSessionEvent(event, token),
-        });
-    }
-
-    /** open 2단계: 세션을 진행하는 시뮬 루프. 진행 조건은 세션 준비·실패 없음·상대 대기(waitsForPeers)·멈춤(holdsSimulation)이다. */
-    createSimLoop(session, token, flags, policy) {
-        return createLoop({
-            session,
-            rates: {
-                baseHz: TAKRAW_RUNTIME.clock.baseHz,
-                inputHz: TAKRAW_RUNTIME.clock.inputHz,
-            },
-            getInput: () => this.getInput(),
-            canObserveInput: () => Boolean(this.session?.ready && !this.session.failure),
-            canAdvance: () =>
-                Boolean(
-                    this.session?.ready &&
-                    !this.session.failure &&
-                    (!flags.waitsForPeers || this.session.players.length === 2) &&
-                    (!policy.holdsSimulation || (!this.paused && !this.highlight.active)),
-                ),
-            onAdvance: (_result, _submission, tickTimeMs) => {
-                this.feed.capture(this.latestView, tickTimeMs);
-                this.events.confirm(this.session);
-                this.observeMatchResult();
-                this.observeMetricsMatch();
-                this.observeWatchLoop(token);
-                this.highlight.tryBegin(this.mode);
-            },
-            onInputRelease: () => this.clearDeviceState(),
-            onError: (error) => this.simulationFailed(error),
-            onBacklogDrop: () => {
-                this.stats.backlogDrops += 1;
-            },
-            render: ({ frameTimeMs }) => {
-                this.view.frameMetrics.stage('sim', performance.now() - this.simBegin);
-                this.render(frameTimeMs);
-            },
-        });
-    }
-
-    /** open 3단계: 루프 마감에 맞춰 입력·진행·연결 정비를 부르는 pump. 입장 대기 중에는 방 정비만 inputHz로 돈다. */
-    createPump(token, flags) {
-        let maintenanceDeadline = null;
-        return createDeadlineScheduler({
-            getDeadlineMs: () => {
-                // 입장 대기는 simulation debt를 따라잡는 시간이 아니다. 방 정비만 60Hz로 유지한다.
-                const current = this.session;
-                if (
-                    current &&
-                    (!current.ready || (flags.waitsForPeers && current.players.length < 2))
-                ) {
-                    return maintenanceDeadline;
-                }
-                return this.loop?.nextDeadlineMs ?? null;
-            },
-            pulse: (now) => {
-                if (!this.loop || token !== this.run) return;
-                const begin = performance.now();
-                maintenanceDeadline = now + 1000 / TAKRAW_RUNTIME.clock.inputHz;
-                this.loop.pollInput(now);
-                this.loop.pulse(now, { render: false, input: false });
-                // Network commands belong to the existing pump, not to rendering.
-                this.maintainNetwork(now);
-                // 그리기 콜백 밖이라 FrameMetrics가 지금 열린 간격의 행(직전 그린 프레임)에 더한다. 그 행의 콜백 안에서 돈 sim과 합산된다.
-                this.view.frameMetrics.stage('sim', performance.now() - begin);
-            },
-        });
     }
 
     /** 관전은 그 시드의 첫 1점만 반복한다. 득점 뒤 loopHoldMs가 지나면 같은 시드를 처음부터 다시 연다(루프 콜백 안에서 세션을 부수지 않도록 한 박자 늦춘다). */
@@ -704,7 +556,8 @@ class MatchSession {
             point.restarting
         )
             return;
-        const { score, tick } = this.game.state;
+        if (!this.latestView) return;
+        const { score, tick } = this.latestView.state;
         if (score[0] + score[1] < 1) return;
         point.tick ??= tick;
         if (
@@ -723,7 +576,7 @@ class MatchSession {
      * 시드 하나가 AI 대 AI 경기 하나다. 팀·성향은 기본값이라 저장소를 읽거나 쓰지 않는다.
      * repeat가 false면 첫 1점 뒤에 다시 열지 않고 경기를 이어 간다(확인용 장면: 요청한 tick의 상태를 그대로 보고한다).
      */
-    startWatch(seed, { repeat = true } = {}) {
+    startWatch(seed, { repeat = true, manual = false } = {}) {
         const value = Number(seed);
         if (
             !Number.isInteger(value) ||
@@ -734,11 +587,11 @@ class MatchSession {
             return false;
         this.watch.seed = value;
         this.watch.repeat = repeat;
-        this.startLocal('watch');
+        this.startLocal('watch', { manual });
         return true;
     }
 
-    startLocal(nextMode) {
+    startLocal(nextMode, { manual = false } = {}) {
         if (!this.canStart(nextMode)) {
             this.publishClub();
             return;
@@ -747,7 +600,7 @@ class MatchSession {
         this.observeMatchResult();
         this.stop();
         try {
-            this.open(nextMode, null, this.run);
+            this.open(nextMode, null, this.run, manual);
         } catch (error) {
             this.simulationFailed(error);
         }
@@ -845,19 +698,17 @@ class MatchSession {
 
     quit() {
         if (!this.isReady() || this.isDisposed()) return;
-        const { game } = this;
         if (this.mode) this.metrics.track('match', this.mode, 'quit');
         this.observeMatchResult();
         this.stop();
         this.audio?.setBackground(TAKRAW_RUNTIME.bgm.levelRampMs);
         this.rewards.clear();
         this.campaignSchoolId = null;
-        game.setTeams(null, null);
-        game.setTemperaments();
-        game.reset('match');
-        this.refreshView();
         this.resetPresentation();
-        this.feed.capture(this.latestView);
+        const run = this.run;
+        void this.authority.readInitialCourt(run).catch((error) => {
+            if (run === this.run && !this.isDisposed()) this.simulationFailed(error);
+        });
         this.clearStatus();
         this.ui.showHome();
         this.publishClub();
@@ -875,14 +726,7 @@ class MatchSession {
     setPaused(value) {
         this.paused = Boolean(value);
         this.releaseControls();
-        if (TAKRAW_MODE_POLICY[this.mode]?.holdsSimulation ?? true) {
-            this.loop?.resetTiming();
-            if (this.paused) this.pump?.stop();
-            else {
-                this.pump?.start();
-                this.pump?.wake();
-            }
-        }
+        this.authority.send('hold', { paused: this.paused, highlight: this.highlight.active });
         this.audio?.setBackground(TAKRAW_RUNTIME.bgm.levelRampMs);
     }
 
@@ -911,6 +755,7 @@ class MatchSession {
 
     /** stop() 뒤에 부른다. 리플레이 worker를 닫고 이벤트 저널·표시 통로를 놓는다. */
     dispose() {
+        void this.authority.close();
         this.highlight.dispose();
         this.events?.dispose();
         this.feed?.dispose();

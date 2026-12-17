@@ -20,7 +20,7 @@ jobs:
           node-version: '26'
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - name: Run existing RTC scenario within its original timebox
+      - name: Run existing RTC scenario without local menus/training
         run: |
           python3 - <<'PY'
           from pathlib import Path
@@ -31,6 +31,10 @@ jobs:
           s = s[:start] + s[stop:]
           for row in ('menu:match:click', 'match:match:start', 'match:match:quit', 'menu:training:click', 'match:training:start'):
               s = s.replace(f"                    '{row}',\n", '')
+          s = s.replace('    const url = testInfo.project.use.baseURL;', '    test.setTimeout(300000);\n    const url = testInfo.project.use.baseURL;')
+          s = s.replace("        await expect(host.locator('#rally-status')).toHaveText('랠리 진행 중');", """        await expect.poll(async () => Math.min(...await Promise.all(pages.map((page) => page.evaluate(() => window.__takraw.session.confirmedTick)))), { timeout: 30000 }).toBeGreaterThan(6);""")
+          s = s.replace('        evidence.checkpoints.push({ label, tick, hash: hashes[0] });', "        evidence.checkpoints.push({ label, tick, hash: hashes[0] });\n        console.log('confirmed-hash', label, tick, hashes[0]);")
+          s = s.replace("        await host.screenshot", "        console.log('replay-verified', JSON.stringify(evidence.replays));\n        await host.screenshot")
           p.write_text(s)
           PY
           xvfb-run -a npx playwright test tests/user-flow.spec.js

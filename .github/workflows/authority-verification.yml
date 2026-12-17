@@ -9,6 +9,10 @@ permissions:
 jobs:
   real-rtc:
     if: github.head_ref == 'codex/gamekit-0693-authority'
+    strategy:
+      fail-fast: false
+      matrix:
+        implementation: [baseline, candidate]
     runs-on: ubuntu-latest
     timeout-minutes: 9
     steps:
@@ -18,10 +22,43 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: '26'
+      - if: matrix.implementation == 'baseline'
+        run: git fetch --depth=1 origin '${{ github.event.pull_request.base.sha }}' && git checkout --detach FETCH_HEAD
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - name: Run existing RTC scenario without local menus/training
+      - name: Compare actual RTC with the same local signaling
         run: |
+          npm install --no-save --ignore-scripts ws@8.18.3
+          cat > .authority-fixture-relay.cjs <<'JS'
+          const { WebSocketServer }=require('ws');
+          const server=new WebSocketServer({port:8778, host:'127.0.0.1'});
+          const history=[];
+          function matches(e, f){
+           const p=(xs,x)=>!xs||xs.some(y=>typeof x==='string'&&x.startsWith(y));
+           return p(f.ids,e.id)&&p(f.authors,e.pubkey)&&(!f.kinds||f.kinds.includes(e.kind))&&(!f.since||e.created_at>=f.since)&&(!f.until||e.created_at<=f.until)&&Object.entries(f).every(([k,vs])=>!k.startsWith('#')||e.tags.some(t=>t[0]===k.slice(1)&&vs.includes(t[1])));
+          }
+          server.on('connection',socket=>{
+           socket.subscriptions=new Map();
+           socket.on('message',raw=>{
+             const [type,id,...fields]=JSON.parse(raw);
+             if(type==='REQ'){
+                socket.subscriptions.set(id,fields);
+                for(const event of history) if(fields.some(f=>matches(event,f))) socket.send(JSON.stringify(['EVENT',id,event]));
+                socket.send(JSON.stringify(['EOSE',id]));
+             } else if(type==='CLOSE') socket.subscriptions.delete(id);
+             else if(type==='EVENT'){
+                if(!history.find(e=>e.id===id.id)) {
+                  history.push(id);
+                  for(const client of server.clients) for(const [sub,filters] of client.subscriptions)
+                     if(filters.some(f=>matches(id,f))) client.send(JSON.stringify(['EVENT',sub,id]));
+                }
+                socket.send(JSON.stringify(['OK',id.id,true,'']));
+             }
+           });
+          });
+          JS
+          node .authority-fixture-relay.cjs > /tmp/authority-signal.log 2>&1 &
+          trap 'cat /tmp/authority-signal.log; kill $! 2>/dev/null || true' EXIT
           python3 - <<'PY'
           from pathlib import Path
           p = Path('tests/user-flow.spec.js')
@@ -31,16 +68,46 @@ jobs:
           s = s[:start] + s[stop:]
           for row in ('menu:match:click', 'match:match:start', 'match:match:quit', 'menu:training:click', 'match:training:start'):
               s = s.replace(f"                    '{row}',\n", '')
-          s = s.replace('    const url = testInfo.project.use.baseURL;', '    test.setTimeout(300000);\n    const url = testInfo.project.use.baseURL;')
-          s = s.replace("        await expect(host.locator('#rally-status')).toHaveText('랠리 진행 중');", """        await expect.poll(async () => Math.min(...await Promise.all(pages.map((page) => page.evaluate(() => window.__takraw.session.confirmedTick)))), { timeout: 30000 }).toBeGreaterThan(6);""")
+          s = s.replace('    const url = testInfo.project.use.baseURL;', '    test.setTimeout(240000);\n    const url = testInfo.project.use.baseURL;')
+          s = s.replace("                    '--disable-background-timer-throttling',", "                    '--disable-features=WebRtcHideLocalIpsWithMdns',\n                    '--disable-background-timer-throttling',")
+          s = s.replace('            sent.push(await captureMetrics(context));', '''            await context.addInitScript(() => {
+                      const RawSocket = window.WebSocket;
+                      window.WebSocket = class extends RawSocket {
+                          constructor(url, ...args) {
+                              const endpoint = new URL(url);
+                              super(endpoint.protocol === 'wss:' ? 'ws://127.0.0.1:8778/' : url, ...args);
+                          }
+                      };
+                      const RawPeer = window.RTCPeerConnection;
+                      window.RTCPeerConnection = class extends RawPeer {
+                          constructor(settings) {
+                              super(settings);
+                              const id = window.__fixtureNext = (window.__fixtureNext ?? 0) + 1;
+                              (window.__fixtureRtc ??= []).push([id, 'created']);
+                              this.addEventListener('connectionstatechange', () => window.__fixtureRtc.push([id, 'state', this.connectionState]));
+                              this.addEventListener('iceconnectionstatechange', () => window.__fixtureRtc.push([id, 'ice', this.iceConnectionState]));
+                          }
+                      };
+                  });
+                  sent.push(await captureMetrics(context));''')
+          s = s.replace("        await expect(host.locator('#rally-status')).toHaveText('랠리 진행 중');", """        await expect.poll(async () => Math.min(...await Promise.all(pages.map((page) => page.evaluate(() => window.__takraw.session.confirmedTick)))), { timeout: 30000 }).toBeGreaterThan(30);""")
+          s = s.replace("        await guest.locator('canvas').focus();", """        const beforeInput = Math.min(...await Promise.all(pages.map((page) => page.evaluate(() => window.__takraw.session.confirmedTick))));
+                  await guest.locator('canvas').focus();""")
+          s = s.replace("        await host.waitForTimeout(500);\n        await equalState('양쪽 입력 반영');", """        await expect.poll(async () => Math.min(...await Promise.all(pages.map((page) => page.evaluate(() => window.__takraw.session.confirmedTick)))), { timeout: 20000 }).toBeGreaterThan(beforeInput + 8);
+                  await equalState('양쪽 입력 반영');""")
           s = s.replace('        evidence.checkpoints.push({ label, tick, hash: hashes[0] });', "        evidence.checkpoints.push({ label, tick, hash: hashes[0] });\n        console.log('confirmed-hash', label, tick, hashes[0]);")
           s = s.replace("        await host.screenshot", "        console.log('replay-verified', JSON.stringify(evidence.replays));\n        await host.screenshot")
+          s = s.replace('        evidence.faults = faults;', """        console.log('final-diagnostics', JSON.stringify(await Promise.all(pages.map((page) => page.evaluate(() => {
+                      const d = window.__takraw?.diagnostics();
+                      return d && { simulation:d.simulation, session:d.session, network:d.network, errors:d.errors, phase:d.phase, rtc:window.__fixtureRtc };
+                  }).catch(String)))));
+                  evidence.faults = faults;""")
           p.write_text(s)
           PY
-          xvfb-run -a npx playwright test tests/user-flow.spec.js
+          xvfb-run -a npx playwright test tests/user-flow.spec.js --global-timeout 250000
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: takraw-authority-rtc
+          name: takraw-authority-rtc-${{ matrix.implementation }}
           path: artifacts/e2e/
           if-no-files-found: ignore

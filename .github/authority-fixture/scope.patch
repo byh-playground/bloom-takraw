@@ -1,0 +1,108 @@
+diff --git a/src/runtime/authority-network.js b/src/runtime/authority-network.js
+index e76d0cd..80fdcb5 100644
+--- a/src/runtime/authority-network.js
++++ b/src/runtime/authority-network.js
+@@ -37,11 +37,18 @@ class TakrawAuthorityNetwork {
+             id,
+             transport,
+             post: (packet) => this.send({ type: 'packet', peerId, packet }),
+-            onError: (error) => this.send({ type: 'failed', reason: error.message }),
++            onError: (error) => this.disconnectLink(peerId, id, error.message),
+         });
+         this.links.set(peerId, { id, transport, bridge });
+     }
+ 
++    disconnectLink(peerId, id, reason) {
++        if (this.links.get(peerId)?.id !== id) return;
++        // 단일 RTC 링크의 오류는 방 전체가 아니라 해당 연결만 교체한다.
++        this.unbind(peerId, reason);
++        this.room.disconnect(peerId);
++    }
++
+     unbind(peerId, reason) {
+         const link = this.links.get(peerId);
+         if (!link) return;
+diff --git a/src/runtime/match-session.js b/src/runtime/match-session.js
+index 8dd65ac..5ef5e96 100644
+--- a/src/runtime/match-session.js
++++ b/src/runtime/match-session.js
+@@ -260,11 +260,6 @@ class MatchSession {
+         this.events.forgetContact();
+     }
+ 
+-    maintainNetwork(now = performance.now(), force = false) {
+-        if (!TAKRAW_MODE_POLICY[this.mode]?.room || !this.session) return;
+-        this.net.maintain(this.session, now, force);
+-    }
+-
+     observeMatchResult() {
+         this.rewards.observe({ mode: this.mode, state: this.latestView?.state });
+     }
+@@ -475,7 +470,7 @@ class MatchSession {
+             if (first) {
+                 if (TAKRAW_MODE_POLICY[this.mode]?.room) this.net.sessionOpened(this.session);
+                 else this.record.start({ session: this.session, mode: this.mode });
+-            } else this.maintainNetwork();
++            }
+             this.sendInput();
+         } else if (type === 'session-event') this.onSessionEvent(value, this.run);
+         else if (type === 'step') {
+diff --git a/src/runtime/network.js b/src/runtime/network.js
+index 33cd3a0..48d7801 100644
+--- a/src/runtime/network.js
++++ b/src/runtime/network.js
+@@ -148,7 +148,7 @@ class NetworkLink {
+             retry: { pending: new Map(), nextCheckAtMs: 0 },
+             rosterSize: 0,
+             gameShown: false,
+-            maintenance: { nextAtMs: 0 },
++            maintenanceTimer: null,
+         };
+         this.room = null;
+         this.epoch = 0;
+@@ -300,17 +300,21 @@ class NetworkLink {
+             'session-open',
+             `role=${this.room?.role || '?'} players=${session.players.length}`,
+         );
+-        this.maintain(session, performance.now(), true);
++        clearInterval(this.connection.maintenanceTimer);
++        // RTC 재접속·방 상태 확인은 권위 틱이 멈춰도 창에서 이어져야 한다.
++        this.connection.maintenanceTimer = setInterval(
++            () => this.maintain(session),
++            TAKRAW_RUNTIME.hud.interval,
++        );
++        this.maintain(session);
+     }
+ 
+     /**
+-     * 온라인 세션의 연결 상태를 정비한다(기존 deadline pump에서 80ms 간격, force면 즉시).
++     * 온라인 세션의 연결 상태를 정비한다(창의 방 수명주기 타이머에서 80ms 간격).
+      * 끊긴 상대 재연결(1초 제한), 실패 원인 기록, 참가 시간 초과, 인원 변화, 표시 갱신, 첫 연결 화면 전환.
+      */
+-    maintain(session, now = performance.now(), force = false) {
++    maintain(session, now = performance.now()) {
+         const connection = this.connection;
+-        if (!force && now < connection.maintenance.nextAtMs) return;
+-        connection.maintenance.nextAtMs = now + TAKRAW_RUNTIME.hud.interval;
+         this.reconnectPeers(session);
+         const room = this.room;
+         const count = session.players.length;
+@@ -442,7 +446,8 @@ class NetworkLink {
+         const connection = this.connection;
+         connection.retry.pending.clear();
+         connection.retry.nextCheckAtMs = 0;
+-        connection.maintenance.nextAtMs = 0;
++        clearInterval(connection.maintenanceTimer);
++        connection.maintenanceTimer = null;
+         connection.abort?.abort();
+         connection.abort = null;
+         connection.rosterSize = 0;
+@@ -454,6 +459,8 @@ class NetworkLink {
+     }
+ 
+     closeRoom() {
++        clearInterval(this.connection.maintenanceTimer);
++        this.connection.maintenanceTimer = null;
+         this.room?.close();
+         this.room = null;
+     }

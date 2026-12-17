@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        implementation: [trace]
+        implementation: [scope-only, scope-and-sdk-repair]
     runs-on: ubuntu-latest
     timeout-minutes: 9
     steps:
@@ -25,7 +25,26 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - name: Compare actual RTC with the same local signaling
+        env:
+          TAKRAW_TEST_SDK_REPAIR: ${{ matrix.implementation == 'scope-and-sdk-repair' }}
         run: |
+          git apply .github/authority-fixture/scope.patch
+          if [ "$TAKRAW_TEST_SDK_REPAIR" = "true" ]; then
+            node --input-type=module <<'MJS'
+            import fs from 'node:fs';
+            const path='scripts/simulation-assets.mjs';
+            const code=fs.readFileSync(path,'utf8').replace("const checkout = process.env.TAKRAW_GAMEKIT_DIST;", `const checkout = process.env.TAKRAW_GAMEKIT_DIST;
+            // Diagnostics only: host/worker built from unpublished GameKit source, not the immutable application lock.
+            const sdkFolder = '.github/authority-fixture';
+            for (const name of ['simulation-host', 'simulation-host-worker']) {
+                const bytes = await readFile(sdkFolder + '/' + name + '.js');
+                lock.assets[name].sha256 = createHash('sha256').update(bytes).digest('hex');
+            }`);
+            fs.writeFileSync(path,code.replace("    const bytes = checkout", "    if (file === 'simulation-host.js' || file === 'simulation-host-worker.js') return readFile(sdkFolder + '/' + file);\n    const bytes = checkout"));
+            MJS
+          fi
+          npm run build:simulation
+          npm run build:simulation
           npm install --no-save --ignore-scripts ws@8.18.3
           cat > .authority-fixture-relay.cjs <<'JS'
           const { WebSocketServer }=require('ws');
@@ -95,25 +114,13 @@ jobs:
                   await equalState('양쪽 입력 반영');""")
           s = s.replace('        evidence.checkpoints.push({ label, tick, hash: hashes[0] });', "        evidence.checkpoints.push({ label, tick, hash: hashes[0] });\n        console.log('confirmed-hash', label, tick, hashes[0]);")
           s = s.replace("        await host.screenshot", "        console.log('replay-verified', JSON.stringify(evidence.replays));\n        await host.screenshot")
-          s = s.replace('        evidence.faults = faults;', """        console.log('final-diagnostics', JSON.stringify(await Promise.all(pages.map((page) => page.evaluate(async () => {
+          s = s.replace('        evidence.faults = faults;', """        console.log('final-diagnostics', JSON.stringify(await Promise.all(pages.map((page) => page.evaluate(() => {
                       const d = window.__takraw?.diagnostics();
-                      const workerTrace = await window.__takraw?.traceAuthority().catch(String);
-                      return d && { simulation:d.simulation, session:d.session, network:d.network, errors:d.errors, phase:d.phase, rtc:window.__fixtureRtc, packet:window.__takrawTrace, workerTrace };
+                      return d && { simulation:d.simulation, session:d.session, network:d.network, errors:d.errors, phase:d.phase, rtc:window.__fixtureRtc };
                   }).catch(String)))));
                   evidence.faults = faults;""")
           p.write_text(s)
           PY
-          cat > .tmp-authority-trace.mjs <<'MJS'
-          import fs from "node:fs";
-          const edit=(file, apply)=>fs.writeFileSync(file,apply(fs.readFileSync(file,"utf8")));
-          edit('src/runtime/authority-network.js',s=>s.replace("        this.closed = false;","        this.closed = false;\n        window.__takrawTrace = [];").replace("        // 링크 생성이","        const trace = { id, begin:performance.now(), messages:0, bytes:0, recv:0, last:0, lastAck:0, pending:new Map(), states:[] };\n        window.__takrawTrace.push(trace);\n        // 링크 생성이").replace("            post: (packet) => this.send({ type: 'packet', peerId, packet }),\n            onError: (error) => this.send({ type: 'failed', reason: error.message }),","            post: (packet) => {\n                if (packet.kind === 'packet') {\n                    trace.messages++; trace.bytes += packet.bytes.length; trace.last = packet.seq; trace.pending.set(packet.seq, packet.bytes.length);\n                } else if (packet.kind === 'state') trace.states.push([packet.state, performance.now(), trace.messages, trace.recv]);\n                return this.send({type:'packet',peerId,packet});\n            },\n            onError: (error) => {\n                trace.failure = {message:error.message, stamp:performance.now(), pending:trace.pending.size, bytes:[...trace.pending.values()].reduce((a,b)=>a+b,0), raw:transport.state, pc:this.room.peerConnections.get(peerId)?.connectionState};\n                this.send({ type: 'failed', reason: error.message });\n            },").replace("this.links.set(peerId, { id, transport, bridge });","this.links.set(peerId, { id, transport, bridge, trace });").replace("        link.bridge.close();","        link.trace.unbound = [reason,performance.now()];\n        link.bridge.close();").replace("        if (type === 'packet') this.links.get(peerId)?.bridge.receive(value.packet);","        if (type === 'packet') {\n            const link = this.links.get(peerId);\n            const result = link?.bridge.receive(value.packet);\n            if (result && value.packet.kind === 'received') {\n                link.trace.pending.delete(value.packet.seq); link.trace.recv++; link.trace.lastAck = value.packet.seq;\n                link.trace.lastAckMs = performance.now();\n            }\n        }"));
-          edit('src/runtime/authority-room.js',s=>s.replace("        this.closed = false;","        this.closed = false;\n        this.trace = [];").replace("            this.links.set(peerId, { id, transport });","            const trace = {id, created:performance.now(), posted:0, recv:0, lastRecv:0, lastPosted:0, states:[]};\n            this.trace.push(trace);\n            this.links.set(peerId, { id, transport, trace });").replace("                post: (packet) => this.send({ type: 'packet', peerId, packet }),","                post: (packet) => {\n                    if (packet.kind === 'received') {trace.posted++;trace.lastPosted=packet.seq;}\n                    return this.send({ type: 'packet',peerId,packet });\n                },").replace("            this.links.delete(peerId);","            link.trace.unlinked = [reason,performance.now()];\n            this.links.delete(peerId);").replace("        } else if (type === 'packet') {\n            this.links.get(peerId)?.transport.receive(value.packet);","        } else if (type === 'packet') {\n            const link = this.links.get(peerId);\n            if (link) {\n                if (value.packet.kind==='packet') {link.trace.recv++;link.trace.lastRecv=value.packet.seq;link.trace.lastState=link.transport.state;}\n                if (value.packet.kind==='state') link.trace.states.push([value.packet.state, performance.now()]);\n                link.transport.receive(value.packet);\n            } else { this.dropped=(this.dropped ?? 0)+1; }"));
-          edit('src/runtime/authority-runtime.js',s=>s.replace("                stats: this.stats,\n            });","                stats: this.stats,\n                workerTrace: { session:TakrawAuthorityState.session(this.session), links:this.room?.trace, dropped:this.room?.dropped },\n            });"));
-          edit('src/runtime.js',s=>s.replace("        readReplay: async () =>","        traceAuthority: () => match.authority.request('diagnose').then(d=>d.workerTrace),\n        readReplay: async () =>"));
-          MJS
-          node .tmp-authority-trace.mjs
-          npm run build:simulation
-          npm run build:simulation
           xvfb-run -a npx playwright test tests/user-flow.spec.js --global-timeout 250000
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()

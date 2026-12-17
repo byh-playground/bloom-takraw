@@ -313,7 +313,7 @@ class NetworkLink {
      * 온라인 세션의 연결 상태를 정비한다(창의 방 수명주기 타이머에서 80ms 간격).
      * 끊긴 상대 재연결(1초 제한), 실패 원인 기록, 참가 시간 초과, 인원 변화, 표시 갱신, 첫 연결 화면 전환.
      */
-    maintain(session, now = performance.now()) {
+    maintain(session) {
         const connection = this.connection;
         this.reconnectPeers(session);
         const room = this.room;

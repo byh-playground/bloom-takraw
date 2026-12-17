@@ -110,13 +110,17 @@ class TakrawAuthority {
             !session.ready || (TAKRAW_MODES[mode].waitsForPeers && session.players.length < 2);
         const holds = () =>
             TAKRAW_MODE_POLICY[mode].holdsSimulation && (this.paused || this.highlight);
+        let deferredTick = false;
+        let nextWaitingReport = 0;
         this.loop = createLoop({
             session,
             rates: { baseHz: settings.baseHz, inputHz: settings.inputHz },
             getInput: () => ({ input: this.inputBytes, commands: this.commands.splice(0) }),
             canObserveInput: () => session.ready && !session.failure,
             canAdvance: () => !waiting() && !holds() && !session.failure,
-            onAdvance: (_result, _submission, tickTime) => {
+            onAdvance: (result, _submission, tickTime) => {
+                deferredTick = result.status !== 'advanced';
+                if (deferredTick) return;
                 this.publish(tickTime);
                 this.publishSession();
                 if (this.game.state.phase !== 'finished') this.finishSent = false;
@@ -141,9 +145,12 @@ class TakrawAuthority {
             },
         });
         let inputDeadline = performance.now();
+        const waitingToAdvance = () => waiting() || deferredTick || session.failure;
         this.pump = createDeadlineScheduler({
+            // 확정 입력을 기다릴 땐 남은 누적 시간이 즉시 마감으로 보인다. 같은 틱을
+            // 반복 폴링하지 않고 기존 입력 마감에 재시도해 전송 처리를 위한 시간을 보장한다.
             getDeadlineMs: () =>
-                waiting()
+                waitingToAdvance()
                     ? inputDeadline
                     : Math.min(inputDeadline, this.loop.nextDeadlineMs ?? inputDeadline),
             pulse: (now) => {
@@ -152,7 +159,10 @@ class TakrawAuthority {
                     this.loop.pollInput(now);
                 }
                 this.loop.pulse(now, { render: false, input: false });
-                if (waiting() && this.session) this.publishSession();
+                if (waitingToAdvance() && this.session && now >= nextWaitingReport) {
+                    this.publishSession();
+                    nextWaitingReport = now + TAKRAW_RUNTIME.hud.interval;
+                }
             },
         });
         this.publish(this.manual ? 10_000_000 : performance.now());

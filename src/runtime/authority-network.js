@@ -37,9 +37,16 @@ class TakrawAuthorityNetwork {
             id,
             transport,
             post: (packet) => this.send({ type: 'packet', peerId, packet }),
-            onError: (error) => this.send({ type: 'failed', reason: error.message }),
+            onError: (error) => this.disconnectLink(peerId, id, error.message),
         });
         this.links.set(peerId, { id, transport, bridge });
+    }
+
+    disconnectLink(peerId, id, reason) {
+        if (this.links.get(peerId)?.id !== id) return;
+        // 단일 RTC 링크의 오류는 방 전체가 아니라 해당 연결만 교체한다.
+        this.unbind(peerId, reason);
+        this.room.disconnect(peerId);
     }
 
     unbind(peerId, reason) {

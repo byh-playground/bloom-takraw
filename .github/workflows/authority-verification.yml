@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        implementation: [scope-and-sdk-repair]
+        implementation: [official]
     runs-on: ubuntu-latest
     timeout-minutes: 9
     steps:
@@ -25,26 +25,7 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - name: Compare actual RTC with the same local signaling
-        env:
-          TAKRAW_TEST_SDK_REPAIR: ${{ matrix.implementation == 'scope-and-sdk-repair' }}
         run: |
-          git apply .github/authority-fixture/scope.patch
-          if [ "$TAKRAW_TEST_SDK_REPAIR" = "true" ]; then
-            node --input-type=module <<'MJS'
-          import fs from 'node:fs';
-          const path='scripts/simulation-assets.mjs';
-          const code=fs.readFileSync(path,'utf8').replace("const checkout = process.env.TAKRAW_GAMEKIT_DIST;", `const checkout = process.env.TAKRAW_GAMEKIT_DIST;
-          // Diagnostics only: host/worker built from unpublished GameKit source, not the immutable application lock.
-          const sdkFolder = '.github/authority-fixture';
-          for (const name of ['simulation-host', 'simulation-host-worker']) {
-              const bytes = await readFile(sdkFolder + '/' + name + '.js');
-              lock.assets[name].sha256 = createHash('sha256').update(bytes).digest('hex');
-          }`);
-          fs.writeFileSync(path,code.replace("    const bytes = checkout", "    if (file === 'simulation-host.js' || file === 'simulation-host-worker.js') return readFile(sdkFolder + '/' + file);\n    const bytes = checkout"));
-          MJS
-          fi
-          npm run build:simulation
-          npm run build:simulation
           npm install --no-save --ignore-scripts ws@8.18.3
           cat > .authority-fixture-relay.cjs <<'JS'
           const { WebSocketServer }=require('ws');
@@ -107,11 +88,6 @@ jobs:
                       };
                   });
                   sent.push(await captureMetrics(context));''')
-          s = s.replace("        await expect(host.locator('#rally-status')).toHaveText('랠리 진행 중');", """        await expect.poll(async () => Math.min(...await Promise.all(pages.map((page) => page.evaluate(() => window.__takraw.session.confirmedTick)))), { timeout: 30000 }).toBeGreaterThan(30);""")
-          s = s.replace("        await guest.locator('canvas').focus();", """        const beforeInput = Math.min(...await Promise.all(pages.map((page) => page.evaluate(() => window.__takraw.session.confirmedTick))));
-                  await guest.locator('canvas').focus();""")
-          s = s.replace("        await host.waitForTimeout(500);\n        await equalState('양쪽 입력 반영');", """        await expect.poll(async () => Math.min(...await Promise.all(pages.map((page) => page.evaluate(() => window.__takraw.session.confirmedTick)))), { timeout: 20000 }).toBeGreaterThan(beforeInput + 8);
-                  await equalState('양쪽 입력 반영');""")
           s = s.replace('        evidence.checkpoints.push({ label, tick, hash: hashes[0] });', "        evidence.checkpoints.push({ label, tick, hash: hashes[0] });\n        console.log('confirmed-hash', label, tick, hashes[0]);")
           s = s.replace("        await host.screenshot", "        console.log('replay-verified', JSON.stringify(evidence.replays));\n        await host.screenshot")
           s = s.replace('        evidence.faults = faults;', """        console.log('final-diagnostics', JSON.stringify(await Promise.all(pages.map((page) => page.evaluate(() => {

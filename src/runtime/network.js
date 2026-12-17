@@ -148,7 +148,7 @@ class NetworkLink {
             retry: { pending: new Map(), nextCheckAtMs: 0 },
             rosterSize: 0,
             gameShown: false,
-            maintenance: { nextAtMs: 0 },
+            maintenanceTimer: null,
         };
         this.room = null;
         this.epoch = 0;
@@ -300,17 +300,21 @@ class NetworkLink {
             'session-open',
             `role=${this.room?.role || '?'} players=${session.players.length}`,
         );
-        this.maintain(session, performance.now(), true);
+        clearInterval(this.connection.maintenanceTimer);
+        // RTC 재접속·방 상태 확인은 권위 틱이 멈춰도 창에서 이어져야 한다.
+        this.connection.maintenanceTimer = setInterval(
+            () => this.maintain(session),
+            TAKRAW_RUNTIME.hud.interval,
+        );
+        this.maintain(session);
     }
 
     /**
-     * 온라인 세션의 연결 상태를 정비한다(기존 deadline pump에서 80ms 간격, force면 즉시).
+     * 온라인 세션의 연결 상태를 정비한다(창의 방 수명주기 타이머에서 80ms 간격).
      * 끊긴 상대 재연결(1초 제한), 실패 원인 기록, 참가 시간 초과, 인원 변화, 표시 갱신, 첫 연결 화면 전환.
      */
-    maintain(session, now = performance.now(), force = false) {
+    maintain(session, now = performance.now()) {
         const connection = this.connection;
-        if (!force && now < connection.maintenance.nextAtMs) return;
-        connection.maintenance.nextAtMs = now + TAKRAW_RUNTIME.hud.interval;
         this.reconnectPeers(session);
         const room = this.room;
         const count = session.players.length;
@@ -327,8 +331,9 @@ class NetworkLink {
                 codes,
             );
             phase = failurePhase(cause);
-            if (connection.observedFailure !== failed) {
-                connection.observedFailure = failed;
+            const failureKey = JSON.stringify([failed.type, failed.reason]);
+            if (connection.observedFailure !== failureKey) {
+                connection.observedFailure = failureKey;
                 this.event('session-failed', `${failed.type || 'failed'} ${failed.reason || ''}`);
                 this.recordError(new Error(JSON.stringify(failed)), 'session');
                 this.trackConnectionFailure(cause, 'session');
@@ -442,7 +447,8 @@ class NetworkLink {
         const connection = this.connection;
         connection.retry.pending.clear();
         connection.retry.nextCheckAtMs = 0;
-        connection.maintenance.nextAtMs = 0;
+        clearInterval(connection.maintenanceTimer);
+        connection.maintenanceTimer = null;
         connection.abort?.abort();
         connection.abort = null;
         connection.rosterSize = 0;
@@ -454,6 +460,8 @@ class NetworkLink {
     }
 
     closeRoom() {
+        clearInterval(this.connection.maintenanceTimer);
+        this.connection.maintenanceTimer = null;
         this.room?.close();
         this.room = null;
     }

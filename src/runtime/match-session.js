@@ -260,11 +260,6 @@ class MatchSession {
         this.events.forgetContact();
     }
 
-    maintainNetwork(now = performance.now(), force = false) {
-        if (!TAKRAW_MODE_POLICY[this.mode]?.room || !this.session) return;
-        this.net.maintain(this.session, now, force);
-    }
-
     observeMatchResult() {
         this.rewards.observe({ mode: this.mode, state: this.latestView?.state });
     }
@@ -475,7 +470,7 @@ class MatchSession {
             if (first) {
                 if (TAKRAW_MODE_POLICY[this.mode]?.room) this.net.sessionOpened(this.session);
                 else this.record.start({ session: this.session, mode: this.mode });
-            } else this.maintainNetwork();
+            }
             this.sendInput();
         } else if (type === 'session-event') this.onSessionEvent(value, this.run);
         else if (type === 'step') {

@@ -1,6 +1,6 @@
 {
     "name": "bloom-takraw",
-    "version": "0.31.23",
+    "version": "0.32.0",
     "private": true,
     "description": "블룸 발 배구 — Rapier 기반 3D 온라인 스포츠 게임",
     "engines": {
@@ -11,10 +11,14 @@
         "check": "node scripts/check.cjs",
         "test": "node scripts/test.cjs",
         "verify:dependencies": "node scripts/verify-dependencies.cjs",
-        "build:itch": "node ../bloom-publisher/bin/bloom-publisher.mjs build --project . --platform itch"
+        "build:itch": "node ../bloom-publisher/bin/bloom-publisher.mjs build --project . --platform itch",
+        "build:simulation": "node scripts/simulation-assets.mjs && node scripts/pwa-release.mjs",
+        "check:simulation": "node scripts/simulation-assets.mjs --check && node scripts/pwa-release.mjs --check"
     },
     "devDependencies": {
+        "@dimforge/rapier3d-compat": "0.21.0",
         "@eslint/js": "9.39.5",
+        "esbuild": "0.28.2",
         "eslint": "9.39.5",
         "eslint-plugin-html": "8.2.1",
         "globals": "17.14.0",

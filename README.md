@@ -31,7 +31,7 @@ npm ci
 npm run dev
 ```
 
-터미널에 표시된 주소를 브라우저에서 엽니다. 게임은 별도 번들 없이 원본 HTML과 모듈을 HTTP 서버에서 읽습니다. `npm run check`, `npm test`, `npm run verify:dependencies`를 사용합니다.
+터미널에 표시된 주소를 브라우저에서 엽니다. 게임은 원본 HTML·모듈과 커밋된 권위 시뮬레이션 번들을 HTTP 서버에서 읽습니다. 물리·규칙·시뮬레이션 설정을 고치면 `npm run build:simulation`으로 번들과 배포 해시를 갱신합니다. `npm run check`, `npm test`, `npm run verify:dependencies`를 사용합니다.
 
 ## 관련 문서
 

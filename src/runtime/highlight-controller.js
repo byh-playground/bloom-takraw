@@ -41,15 +41,9 @@ class HighlightController {
         return this.shown;
     }
 
-    /**
-     * 리플레이 기준점: 이 세션의 첫 스텝 직전 상태. 새로 만든 물리 월드와 스냅샷에서 되살린 월드는 계산이 달라지므로,
-     * 실제 경기도 같은 바이트에서 되살려 두 경기를 같은 출발점에 둔다(락스텝 합류와 같은 방식). 세션이 상태를 불러오거나 바꾸면 다시 잡는다.
-     */
-    anchorIfNeeded(game, codec, mode) {
-        if (!TAKRAW_MODE_POLICY[mode]?.replay || this.highlight.anchored) return;
-        const start = codec.encode(game.save()).slice();
-        game.load(codec.decode(start));
-        this.highlight.anchor(start);
+    /** 실제 경기의 권위 런타임이 보낸 스냅샷으로 표시 전용 리플레이를 시작한다. */
+    anchor(bytes) {
+        this.highlight.anchor(bytes);
     }
 
     record(context, view) {

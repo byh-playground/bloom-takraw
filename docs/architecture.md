@@ -24,7 +24,14 @@
 | navigation          | createNavigation                                                                                        | 화면 주소 정규화(`presentation/routes.js`)와 주소에 화면 맞추기(`ui.js applyRoute`)                                                             |
 | three-kit           | RenderStats, warmUp, InstanceLayer, mergeShapes, RigidBatch, PartList, mergeColored, replaceShaderChunk | 렌더 통계·미리 컴파일·인스턴스 레이어·선수 부위 묶음 그리기(`presentation/`의 `view`·`markers`·`field-effects`·`particle-cloud`·`player-batch`) |
 
-별칭은 `@bloom-gamekit/<모듈>`입니다. 정확한 배포 URL과 SHA-256은 `gamekit.lock.json`을 따릅니다. HTML import map은 브라우저의 별칭 해석만 수행하며 `npm run check`가 lock과 일치(링크·SHA 형식·사용 여부)를 확인합니다. `npm run verify:dependencies`는 원격 파일 바이트를 대조합니다. 버전 업데이트는 lock과 import map을 함께 고치고 공개 계약과 브라우저 결과를 확인합니다. 처음 화면을 열 때(v0.17.0, 서비스 워커 제외) 외부 요청은 GameKit 17개(UI 구조 전환으로 `navigation`이 늘어 15개에서 16개, three-kit 적용으로 17개)와 Three.js 2개·Rapier 1개이고, 이 저장소에서 받는 서로 다른 로컬 JS 파일 67개(첫 화면이 준비될 때까지 요청한 `.js` 경로 수. 연습·모드 분리로 40개에서 43개, runtime 분해로 `src/runtime/` 15개가 늘어 58개, UI 화면별 분리로 `routes.js`·`markup.js`·`match-hud.js`·`touch-controls.js`·`training-panel.js`와 `screens/` 7개가 늘어 70개, three-kit 적용으로 렌더 통계·묶음 그리기·합치기 파일 3개가 모듈로 옮겨 가 67개)와 CSS 1개 요청이 추가됩니다.
+별칭은 `@bloom-gamekit/<모듈>`입니다. 정확한 배포 URL과 SHA-256은 `gamekit.lock.json`을 따릅니다. HTML import map은 브라우저의 별칭과 GameKit SRI를 지정하며 `npm run check`가 lock과 일치(링크·해시·사용 여부)를 확인합니다. `npm run verify:dependencies`는 원격 파일 바이트를 대조합니다. 버전 업데이트는 lock과 import map을 함께 고치고 공개 계약과 브라우저 결과를 확인합니다. 처음 화면을 열 때(v0.17.0, 서비스 워커 제외) 외부 요청은 GameKit 17개(UI 구조 전환으로 `navigation`이 늘어 15개에서 16개, three-kit 적용으로 17개)와 Three.js 2개·Rapier 1개이고, 이 저장소에서 받는 서로 다른 로컬 JS 파일 67개(첫 화면이 준비될 때까지 요청한 `.js` 경로 수. 연습·모드 분리로 40개에서 43개, runtime 분해로 `src/runtime/` 15개가 늘어 58개, UI 화면별 분리로 `routes.js`·`markup.js`·`match-hud.js`·`touch-controls.js`·`training-panel.js`와 `screens/` 7개가 늘어 70개, three-kit 적용으로 렌더 통계·묶음 그리기·합치기 파일 3개가 모듈로 옮겨 가 67개)와 CSS 1개 요청이 추가됩니다.
+
+## 경기 실행 경계
+
+- **권위 런타임:** 싱글과 1대1은 같은 GameKit Simulation Host 및 Takraw 규칙을 사용한다. Rapier, 고정 틱, RoomSession의 입력 확정·롤백·재동기화, 체크포인트는 런타임만 실행한다. 메인에서 동일 경기를 복제하거나 진행하지 않는다. 온라인이 브라우저 WebRTC 연결을 필요로 하므로 Window에는 RTC 포트와 신호 입출력만 남고, 패킷의 인계·대기·종료는 GameKit 공통 패킷 전송 모듈을 쓴다.
+- **화면:** 메인은 입력 바이트·엣지, 보간·렌더·오디오·클럽 저장을 소유한다. 표시 슬롯에는 현재 포즈와 HUD 데이터만 담고, 롤백 경계·타격 사건·기록은 순서가 보장되는 레인으로 전달한다. 학교/선수 외형은 기존 ID 기준으로 재사용하며 시뮬레이션 매 틱마다 메시를 재생성하지 않는다.
+- **지원 차이:** 같은 권위 코드를 SAB → Transferable → inline으로 실행한다. PWA 탑레벨은 GameKit 서비스 워커로 격리를 준비한다. 임베드·격리 불가 브라우저는 Transferable부터 고르고, 워커가 시작하지 못할 때만 같은 엔트리를 inline 실행한다. 득점 리플레이 워커는 경기 권위가 아닌 재생 전용이다.
+- **불변 산출물:** `npm run build:simulation`은 lock의 GameKit과 npm lock의 Rapier로 런타임을 번들링한 뒤 GameKit이 호스트·워커·런타임을 해시 이름으로 기록한다. `npm run check:simulation`이 재현성을 비교한다. 배포와 불변 태그 미리보기에서 서버 빌드를 요구하지 않도록 생성물을 `src/vendor/`에 커밋하고 수정은 원본에만 한다.
 
 ## 저장(v0.13.10~)
 
@@ -50,9 +57,9 @@
 
 ## 설치·오프라인(PWA, v0.14.0~)
 
-- `node scripts/pwa.mjs`가 gamekit `pwa-build.mjs`(`scripts/vendor/gamekit/`, `gamekit.lock.json`의 `tools`에 dist commit·SHA-256 고정)로 `manifest.webmanifest`·`pwa/*.png`·`sw.js`와 `index.html`의 `<!-- bloom-pwa:start/end -->` 사이 태그를 만든다. 생성 결과는 커밋한다. `npm run check`가 `--check`로 원본(`assets/pwa/*.svg`, 이름·색 같은 설정)과 어긋난 결과를 막는다. sw.js는 게임 파일 목록을 갖지 않는 고정 코드라(gamekit v0.41.0~) `src/`·`styles/`만 고친 배포는 다시 생성할 필요가 없다.
+- `node scripts/pwa.mjs`가 gamekit `pwa-build.mjs`(`scripts/vendor/gamekit/`, `gamekit.lock.json`의 `tools`에 dist commit·SHA-256 고정)로 `manifest.webmanifest`·`pwa/*.png`·`sw.js`와 `index.html`의 `<!-- bloom-pwa:start/end -->` 사이 태그를 만든다. 생성 결과는 커밋한다. `npm run check`가 `--check`로 원본과 어긋난 결과를 막는다. GameKit 생성기는 로컬 모듈·스타일에 배포 키와 SRI를 붙인다. 모듈·스타일 변경만 있으면 `node scripts/pwa-release.mjs`로 배포 키와 해시만 갱신한다. PR 검사에서 그 일치를 확인한다. 득점 리플레이의 별도 하이라이트 워커는 이 페이지 모듈 그래프의 SRI 범위에 포함되지 않는다.
 - 아이콘·공유 이미지 원본은 게임 실제 렌더를 넣은 SVG다. 장면은 `?debug=1&scene=spike&seed=22591&tick=581&camera=…`(가위차기 직전, 공 바로 아래 발, v0.17.0 난수 기준)이다. 팀 색·하늘은 시드가 정하는 관전 학교(`takrawWatchSchools`)를 따르므로 처음 아이콘(시드 1)과 같은 학교 조합(시드 ≡ 1 mod 90, 불꽃고 대 파도고)에서 골랐다. 카메라 값은 `scripts/pwa.mjs` 주석에 있다. 제목 글자는 path로 바꿔 넣어 PC 글꼴에 기대지 않는다.
-- 미리 받는 파일(precache)은 없다. 같은 origin 파일은 매번 서버에 재확인하고(`no-cache`) 받은 응답을 오프라인 사본으로 둔다. 그래서 새로고침하면 항상 최신 버전이고, 오프라인 시작은 서비스 워커가 제어한 상태로 한 번 연 뒤(두 번째 방문)부터다. 고정 gamekit 주소는 cache-first다. Three.js·Rapier(npm CDN)는 서비스 워커가 캐시하지 않는다. 그래서 오프라인 시작은 브라우저 HTTP 캐시에 두 파일이 남아 있을 때만 된다(HTTP 캐시를 지우면 "게임 모듈을 불러오지 못했어요"로 멈춘다).
+- 서비스 워커가 제어하는 배포에서 배포 키가 있는 같은 origin 모듈·스타일은 검증된 사본만 해당 키로 보관한다. 새 HTML의 코드가 구 배포 캐시와 섞이면 SRI가 로드를 거부한다. 오프라인 시작에는 같은 배포의 리소스를 전에 받은 기록이 필요하다. 고정 gamekit 주소는 cache-first다. Three.js·Rapier(npm CDN)는 서비스 워커가 캐시하지 않는다. 그래서 오프라인 시작은 브라우저 HTTP 캐시에 두 파일이 남아 있을 때만 된다(HTTP 캐시를 지우면 "게임 모듈을 불러오지 못했어요"로 멈춘다).
 - `registerPwa`는 부팅을 마친 뒤 부르고, 격리 장면(`?debug`, `?showcaseDemo=1`)과 다른 페이지의 iframe 안(itch.io 임베드, v0.15.2~)에서는 부르지 않는다. 새로고침이 곧 업데이트라 새 버전 알림은 없다. 등록 실패(`onError`)는 처음 화면 상태 줄에 오류로 띄운다. 이 알림은 경기 시작·처음 화면 복귀로 상태 줄을 비울 때도 남는다. 설치(`onInstallable`)는 설정 창의 "앱으로 설치" 줄이다.
 - 확인용 장면 `spike`(`?debug=1&scene=spike&seed=N&tick=T&camera=x,y,z,tx,ty,tz,fov`)는 `watch`와 같은 재생을 고정 카메라로 다시 그리고 HUD를 숨긴다. 카메라 위치는 월드 좌표, 바라보는 점은 공 기준 상대 좌표다. 경기 카메라를 향한 안내(공 테두리·높이선·받기/공격 안내·선택 표시)는 그 그림에서만 뺀다. `watch`는 debug-tools가 주는 `freezeClock()`으로 `performance.now`를 가상 시계로 바꾸고 틱마다 `advance`하며, 시계 복원은 호스트가 한다.
 
@@ -66,7 +73,7 @@
 
 의존 방향은 config/data → motion/club → physics → game → UI, runtime → 각 소유자입니다. 보간용 `BodyPose` 클래스는 `runtime/presentation-feed.js`가 리셋마다 새로 만듭니다. 변경 가능한 전역으로 분리하지 않습니다. `window.__takraw`(`game`·`session`·`view`·`ready`·`watch`·`showcase`·`diagnostics`·`dispose`)가 진단·시험 진입점입니다.
 
-`scripts/dev-server.cjs`는 원본을 JS/CSS MIME으로 제공합니다. 상대 경로이므로 `/bloom-takraw/` 같은 하위 경로도 지원합니다. 배포 파일 생성·번들링·변환은 없으며 소스 스냅샷을 그대로 사용합니다.
+`scripts/dev-server.cjs`는 원본을 JS/CSS MIME으로 제공합니다. 상대 경로이므로 `/bloom-takraw/` 같은 하위 경로도 지원합니다. 정적 배포는 출처 스냅샷과 함께 박제된 권위 런타임 묶음을 그대로 사용합니다.
 
 ## UI 소유와 화면 주소
 

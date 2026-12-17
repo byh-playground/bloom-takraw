@@ -113,7 +113,7 @@ test('터치로 시작·이동·점프·킥 → 메뉴 → 회전·연습 → �
         ];
         await layout('390×844 경기', controls);
         const before = await page.evaluate(() => ({
-            ...window.__takraw.game.physics.players[2].root.translation(),
+            ...window.__takraw.matchView.players[2].position,
         }));
         await down(1, '#move-pad', 32);
         await expect
@@ -129,7 +129,7 @@ test('터치로 시작·이동·점프·킥 → 메뉴 → 회전·연습 → �
         await expect
             .poll(() =>
                 page.evaluate(() => {
-                    const v = window.__takraw.game.physics.players[2].root.translation();
+                    const v = window.__takraw.matchView.players[2].position;
                     return { x: v.x, z: v.z };
                 }),
             )
@@ -141,7 +141,7 @@ test('터치로 시작·이동·점프·킥 → 메뉴 → 회전·연습 → �
             .poll(() => page.evaluate(() => window.__takraw.diagnostics().input[2] & 3))
             .toBe(3);
         await expect
-            .poll(() => page.evaluate(() => window.__takraw.game.physics.players[2].jump.active))
+            .poll(() => page.evaluate(() => window.__takraw.matchView.players[2].jumping))
             .toBeTruthy();
         await page.screenshot({ path: testInfo.outputPath('mobile-multitouch.png') });
         await up(2);
@@ -184,20 +184,20 @@ test('터치로 시작·이동·점프·킥 → 메뉴 → 회전·연습 → �
         await expect(page.locator('#training-lesson option')).toHaveCount(5);
         await page.locator('#training-lesson').selectOption('scissors');
         await page.waitForFunction(
-            () => window.__takraw.game.state.training?.lesson === 'scissors',
+            () => window.__takraw.matchView.state.training?.lesson === 'scissors',
         );
         await page.locator('#training-options summary').tap();
         // Watch actual unattended feeds: a usable set stays on our court until
         // the player attacks. Observe whole attempts, not just one upward sample.
         await page.evaluate(() => {
-            const game = window.__takraw.game;
             window.__trainingFeeds = [];
             let attempt = null,
                 seen = -1;
             function observe() {
-                const state = game.state,
+                const view = window.__takraw.matchView,
+                    state = view.state,
                     training = state.training,
-                    ball = game.physics.ball.translation();
+                    ball = view.entities.find((entity) => entity.id === 'ball');
                 if (state.phase === 'rally' && training.attempt !== seen) {
                     seen = training.attempt;
                     attempt = { number: seen, foot: false, set: false, crossed: false, peak: 0 };
@@ -205,7 +205,7 @@ test('터치로 시작·이동·점프·킥 → 메뉴 → 회전·연습 → �
                 if (attempt && state.phase === 'rally') {
                     if (state.play?.from === 1) attempt.foot ||= /^foot/.test(state.play.part);
                     attempt.set ||= training.setAt !== null;
-                    attempt.crossed ||= ball.x > game.physics.settings.ballRadius;
+                    attempt.crossed ||= ball.x > ball.radius;
                     attempt.peak = Math.max(attempt.peak, ball.y);
                 }
                 if (attempt && state.phase === 'point') {
@@ -225,9 +225,9 @@ test('터치로 시작·이동·점프·킥 → 메뉴 → 회전·연습 → �
         } finally {
             evidence.trainingFeeds = await page.evaluate(() => window.__trainingFeeds);
             evidence.trainingState = await page.evaluate(() => ({
-                ...window.__takraw.game.state.training,
-                phase: window.__takraw.game.state.phase,
-                time: window.__takraw.game.state.time,
+                ...window.__takraw.matchView.state.training,
+                phase: window.__takraw.matchView.state.phase,
+                time: window.__takraw.matchView.state.time,
             }));
         }
         expect(

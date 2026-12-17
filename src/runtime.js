@@ -1,9 +1,8 @@
 import { takrawOpponents } from './config/schools.js';
 import * as THREE from 'three';
-import RAPIER from 'rapier';
 import * as deterministic from '@bloom-gamekit/deterministic';
 import { createSave, memoryAdapter } from '@bloom-gamekit/save';
-import { registerPwa } from '@bloom-gamekit/pwa';
+import { preparePwaIsolationReload, registerPwa } from '@bloom-gamekit/pwa';
 import { createMetrics, HttpAdapter, MemoryAdapter } from '@bloom-gamekit/metrics';
 
 import { TAKRAW_VERSION, TAKRAW_PRODUCT_NAME, TAKRAW_ID, TAKRAW_CONFIG } from './config/game.js';
@@ -19,7 +18,6 @@ import { RenderLoop } from './runtime/render-loop.js';
 import { BootStatus } from './runtime/boot-status.js';
 import { TAKRAW_MODE_POLICY, TAKRAW_RUNTIME } from './config/runtime.js';
 import { TakrawClub } from './club/club.js';
-import { TakrawGame } from './simulation/game.js';
 import { TAKRAW_TRAINING_LESSONS, TAKRAW_TRAINING_TEMPOS } from './simulation/training.js';
 import { takrawHumanPlayerIds } from './simulation/roster.js';
 import { TakrawView } from './presentation/view.js';
@@ -32,8 +30,8 @@ import { RUNTIME } from './i18n/messages/runtime.js';
 
 /**
  * 런타임 조립 지점. 모듈을 만들고 서로의 콜백·조회 함수를 잇고, 화면(UI) 콜백·window.__takraw·확인용 장면·PWA를 연결한다.
- * 이 함수가 직접 소유하는 상태는 disposed, club 참조(확인용 장면이 바꿔 끼운다), 부팅 중 만든 자원(game·view·codec·audio·input·intro·pwa)뿐이다.
- * 경기 상태는 MatchSession, 연결은 NetworkLink, 그리기 주기는 RenderLoop, 부팅 단계는 BootStatus가 소유한다(docs/architecture.md).
+ * 이 함수가 직접 소유하는 상태는 disposed, club 참조(확인용 장면이 바꿔 끼운다), 부팅 중 만든 자원(view·audio·input·intro·pwa)뿐이다.
+ * 경기 상태는 MatchSession, 연결은 NetworkLink, 물리와 진행은 GameKit 권위 호스트, 그리기 주기는 RenderLoop, 부팅 단계는 BootStatus가 소유한다(docs/architecture.md).
  */
 /**
  * 화면(TakrawUI)이 부르는 콜백 묶음. 화면은 부팅 초기에 만들어지고 오디오·뷰·입력은 그 뒤에 생기므로 조회 함수(get*)로 읽는다.
@@ -137,9 +135,7 @@ async function installTakrawDebugScenes({
     match,
     renderLoop,
     ui,
-    game,
     view,
-    codec,
     getClub,
     setClub,
     publishClub,
@@ -154,11 +150,11 @@ async function installTakrawDebugScenes({
     installDebugHost({
         scenes: createDebugScenes({
             config,
-            openWatch(seed) {
+            async openWatch(seed, stamp) {
                 // 관전의 첫 1점 반복(다시 열기)을 끈다. 다시 열면 요청한 tick이 아니라 tick 0을 보고하게 된다.
-                if (!match.startWatch(seed, { repeat: false })) return false;
+                if (!match.startWatch(seed, { repeat: false, manual: true })) return false;
                 renderLoop.stop();
-                match.freezeRealtime();
+                await match.freezeRealtime(stamp);
                 return true;
             },
             pulse: (now) => match.pulse(now),
@@ -168,11 +164,11 @@ async function installTakrawDebugScenes({
             read: () => ({
                 mode: match.mode,
                 // 지금 경기의 시드. 관전은 관전 시드와 같고, 확인용 AI 대전(scene=match)은 고정한 시드다.
-                seed: game.state.seed,
-                tick: game.state.tick,
-                score: [...game.state.score],
+                seed: match.latestView.state.seed,
+                tick: match.latestView.state.tick,
+                score: [...match.latestView.state.score],
             }),
-            stateHash: () => deterministic.hashBytes(codec.encode(game.save())),
+            stateHash: () => match.stateHash(),
             async openClub(seed, stored = null) {
                 // 시드에서 나온 난수로 새 클럽을 메모리 저장에 만든다(내 학교·뽑기 결과가 시드로 정해진다).
                 // stored가 있으면 메모리 저장에 그 레코드가 이미 있는 것으로 시작한다(읽지 못하는 저장의 화면 확인용).
@@ -230,11 +226,9 @@ async function bootTakraw() {
 
     let ui;
     let club;
-    let game;
     let view;
     let input = null;
     let audio;
-    let codec;
     let intro = null;
     let disposed = false;
     const demo = TAKRAW_LAUNCH.showcaseDemo;
@@ -416,8 +410,8 @@ async function bootTakraw() {
     }
 
     const runtime = Object.freeze({
-        get game() {
-            return game;
+        get matchView() {
+            return match.latestView;
         },
         get session() {
             return match.session;
@@ -429,6 +423,7 @@ async function bootTakraw() {
             return boot.ready;
         },
         watch: (seed) => match.startWatch(seed),
+        readReplay: async () => (await match.authority.request('export-replay')).replay,
         /** 소개영상 화면(?showcaseDemo=1)에서만: 대본이 장마다 게임 화면을 띄운다. draw는 intro.drawCard 선수의 뽑기 연출, none은 닫기. */
         showcase(scene, intro) {
             if (!demo || !ui) return false;
@@ -456,7 +451,7 @@ async function bootTakraw() {
                 phase: latestView?.state.phase || 'loading',
                 selected: latestView?.state.selected?.slice() || takrawHumanPlayerIds(),
                 physics: {
-                    players: game?.physics.players.length || 0,
+                    players: latestView?.players.length || 0,
                     entities: latestView?.entities.length || 0,
                 },
                 input: Array.from(match.lastInput ?? new Uint8Array(config.input.size)),
@@ -465,7 +460,7 @@ async function bootTakraw() {
                 audio: audio?.snapshot() || null,
                 club: club?.diagnostics() || null,
                 rewards: rewards.diagnostics(),
-                simulation: match.simulationDiagnostics(),
+                simulation: { ...match.simulationDiagnostics(), mode: match.authority.mode },
                 lastContact: match.lastContact,
                 render: view?.renderStats.snapshot() ?? null,
                 hitches: view?.renderStats.metrics.hitches() ?? [],
@@ -493,7 +488,6 @@ async function bootTakraw() {
             stores.dispose();
             view?.dispose();
             match.dispose();
-            game?.physics.dispose();
         },
     });
     window.__takraw = runtime;
@@ -536,6 +530,10 @@ async function bootTakraw() {
         if (event.persisted) window.location.reload();
     });
     boot.show(RUNTIME.bootCourt());
+    if (!isolated && !embedded) {
+        startPwa();
+        if ((await preparePwaIsolationReload())?.()) return runtime;
+    }
     // 부팅 지표(boot:ready:done): 단계가 끝난 시각(페이지 시작 기준)을 모아 준비되면 한 번 보낸다.
     const bootMarks = { start: performance.now() };
     const bootMark = (stage) => (bootMarks[stage] = performance.now());
@@ -545,15 +543,12 @@ async function bootTakraw() {
         bootMark('club');
         boot.advance('physics');
         boot.show(RUNTIME.bootPlayers());
-        if (!RAPIER || typeof RAPIER.init !== 'function') throw new Error('Rapier entry contract');
-        await RAPIER.init();
-        game = new TakrawGame({ RAPIER, config, deterministic, time });
+        await match.authority.start();
         bootMark('physics');
         boot.advance('graphics');
         view = new TakrawView({ THREE, canvas: ui.canvas, config });
         bootMark('graphics');
         boot.advance('controls');
-        codec = deterministic.createValueCodec();
         const soundReady = await soundLoad;
         audio = new RuntimeAudio({
             settings: soundReady ? soundSettings : null,
@@ -577,7 +572,7 @@ async function bootTakraw() {
                 match.observeSoon();
             },
         });
-        match.attach({ ui, game, view, codec, audio, input });
+        match.attach({ ui, view, audio, input });
         listen(document, 'keydown', (event) => {
             if (event.code !== 'KeyC' || event.repeat || !match.controlsAllowed()) return;
             if (event.target?.closest?.('input,textarea,select,button,[contenteditable="true"]'))
@@ -599,7 +594,7 @@ async function bootTakraw() {
             }
         });
         listen(window, 'resize', () => view.resize());
-        match.showIdleCourt();
+        await match.showIdleCourt();
         // 로딩 단계에서 처음 화면을 한 번 그려 선수·공을 만들고, 경기 중 처음 쓰일 셰이더·복사 텍스처를 미리 만든다(DEV-032).
         match.render();
         view.warmUp();
@@ -608,7 +603,6 @@ async function bootTakraw() {
         ui.showHome();
         trackBoot(bootMark('ready'));
         renderLoop.start();
-        if (!isolated && !embedded) startPwa();
         const query = new URLSearchParams(location.search),
             watchParam = query.get(TAKRAW_RUNTIME.watch.param);
         if (watchParam !== null && /^\d+$/.test(watchParam)) match.startWatch(watchParam);
@@ -618,9 +612,7 @@ async function bootTakraw() {
                 match,
                 renderLoop,
                 ui,
-                game,
                 view,
-                codec,
                 getClub: () => club,
                 setClub: (next) => {
                     club = next;

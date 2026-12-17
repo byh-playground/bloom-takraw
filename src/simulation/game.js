@@ -2473,6 +2473,7 @@ class TakrawGame {
                 profile: structuredClone(player.athlete),
                 state: player.state,
                 grounded: player.grounded,
+                jumping: player.jump.active,
                 position: { ...player.root.translation() },
                 receive: player.receive
                     ? { mode: player.receive.mode, phase: player.receive.phase }

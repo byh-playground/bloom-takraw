@@ -22,6 +22,55 @@ index e76d0cd..80fdcb5 100644
      unbind(peerId, reason) {
          const link = this.links.get(peerId);
          if (!link) return;
+diff --git a/src/runtime/authority-runtime.js b/src/runtime/authority-runtime.js
+index 35a0d6d..153a461 100644
+--- a/src/runtime/authority-runtime.js
++++ b/src/runtime/authority-runtime.js
+@@ -110,13 +110,17 @@ class TakrawAuthority {
+             !session.ready || (TAKRAW_MODES[mode].waitsForPeers && session.players.length < 2);
+         const holds = () =>
+             TAKRAW_MODE_POLICY[mode].holdsSimulation && (this.paused || this.highlight);
++        let deferredTick = false;
++        let nextWaitingReport = 0;
+         this.loop = createLoop({
+             session,
+             rates: { baseHz: settings.baseHz, inputHz: settings.inputHz },
+             getInput: () => ({ input: this.inputBytes, commands: this.commands.splice(0) }),
+             canObserveInput: () => session.ready && !session.failure,
+             canAdvance: () => !waiting() && !holds() && !session.failure,
+-            onAdvance: (_result, _submission, tickTime) => {
++            onAdvance: (result, _submission, tickTime) => {
++                deferredTick = result.status !== 'advanced';
++                if (deferredTick) return;
+                 this.publish(tickTime);
+                 this.publishSession();
+                 if (this.game.state.phase !== 'finished') this.finishSent = false;
+@@ -141,9 +145,12 @@ class TakrawAuthority {
+             },
+         });
+         let inputDeadline = performance.now();
++        const waitingToAdvance = () => waiting() || deferredTick || session.failure;
+         this.pump = createDeadlineScheduler({
++            // 확정 입력을 기다릴 땐 남은 누적 시간이 즉시 마감으로 보인다. 같은 틱을
++            // 반복 폴링하지 않고 기존 입력 마감에 재시도해 전송 처리를 위한 시간을 보장한다.
+             getDeadlineMs: () =>
+-                waiting()
++                waitingToAdvance()
+                     ? inputDeadline
+                     : Math.min(inputDeadline, this.loop.nextDeadlineMs ?? inputDeadline),
+             pulse: (now) => {
+@@ -152,7 +159,10 @@ class TakrawAuthority {
+                     this.loop.pollInput(now);
+                 }
+                 this.loop.pulse(now, { render: false, input: false });
+-                if (waiting() && this.session) this.publishSession();
++                if (waitingToAdvance() && this.session && now >= nextWaitingReport) {
++                    this.publishSession();
++                    nextWaitingReport = now + TAKRAW_RUNTIME.hud.interval;
++                }
+             },
+         });
+         this.publish(this.manual ? 10_000_000 : performance.now());
 diff --git a/src/runtime/match-session.js b/src/runtime/match-session.js
 index 8dd65ac..5ef5e96 100644
 --- a/src/runtime/match-session.js
@@ -48,7 +97,7 @@ index 8dd65ac..5ef5e96 100644
          } else if (type === 'session-event') this.onSessionEvent(value, this.run);
          else if (type === 'step') {
 diff --git a/src/runtime/network.js b/src/runtime/network.js
-index 33cd3a0..48d7801 100644
+index 33cd3a0..1e93cd2 100644
 --- a/src/runtime/network.js
 +++ b/src/runtime/network.js
 @@ -148,7 +148,7 @@ class NetworkLink {
@@ -87,7 +136,19 @@ index 33cd3a0..48d7801 100644
          this.reconnectPeers(session);
          const room = this.room;
          const count = session.players.length;
-@@ -442,7 +446,8 @@ class NetworkLink {
+@@ -327,8 +331,9 @@ class NetworkLink {
+                 codes,
+             );
+             phase = failurePhase(cause);
+-            if (connection.observedFailure !== failed) {
+-                connection.observedFailure = failed;
++            const failureKey = JSON.stringify([failed.type, failed.reason]);
++            if (connection.observedFailure !== failureKey) {
++                connection.observedFailure = failureKey;
+                 this.event('session-failed', `${failed.type || 'failed'} ${failed.reason || ''}`);
+                 this.recordError(new Error(JSON.stringify(failed)), 'session');
+                 this.trackConnectionFailure(cause, 'session');
+@@ -442,7 +447,8 @@ class NetworkLink {
          const connection = this.connection;
          connection.retry.pending.clear();
          connection.retry.nextCheckAtMs = 0;
@@ -97,7 +158,7 @@ index 33cd3a0..48d7801 100644
          connection.abort?.abort();
          connection.abort = null;
          connection.rosterSize = 0;
-@@ -454,6 +459,8 @@ class NetworkLink {
+@@ -454,6 +460,8 @@ class NetworkLink {
      }
  
      closeRoom() {

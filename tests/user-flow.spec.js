@@ -39,6 +39,12 @@ test('클럽 저장·플레이·친구 입장·연결 복구·퇴장', async ({}
         expect(hashes[0]).toBe(hashes[1]);
         evidence.checkpoints.push({ label, tick, hash: hashes[0] });
     }
+    function guestPosition(page) {
+        return page.evaluate(() => {
+            const { players, state } = window.__takraw.matchView;
+            return players.find((actor) => actor.id === state.selected[1]).position;
+        });
+    }
     async function quit(page) {
         await page.locator('#pause-button').click();
         await page.locator('[data-dialog-action="quit"]').click();
@@ -120,12 +126,21 @@ test('클럽 저장·플레이·친구 입장·연결 복구·퇴장', async ({}
         await expect.poll(async () => Math.min(...(await confirmedTicks()))).toBeGreaterThan(30);
         await equalState('입장');
         const beforeInput = Math.min(...(await confirmedTicks()));
+        const beforeMove = await guestPosition(host);
         await guest.locator('canvas').focus();
         await guest.keyboard.down('a');
         await expect
-            .poll(() => guest.evaluate(() => window.__takraw.diagnostics().input[0]))
-            .not.toEqual(0);
-        await guest.waitForTimeout(250);
+            .poll(() =>
+                guest.evaluate(() => window.__takraw.diagnostics().input.slice(0, 2).some(Boolean)),
+            )
+            .toBe(true);
+        // 키 입력이 상대편의 실제 캐릭터 위치까지 전달된 뒤에만 성공한다.
+        await expect
+            .poll(async () => {
+                const current = await guestPosition(host);
+                return Math.hypot(current.x - beforeMove.x, current.z - beforeMove.z);
+            })
+            .toBeGreaterThan(0.15);
         await guest.keyboard.up('a');
         await expect
             .poll(async () => Math.min(...(await confirmedTicks())))

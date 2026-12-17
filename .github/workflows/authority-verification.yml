@@ -31,17 +31,17 @@ jobs:
           git apply .github/authority-fixture/scope.patch
           if [ "$TAKRAW_TEST_SDK_REPAIR" = "true" ]; then
             node --input-type=module <<'MJS'
-            import fs from 'node:fs';
-            const path='scripts/simulation-assets.mjs';
-            const code=fs.readFileSync(path,'utf8').replace("const checkout = process.env.TAKRAW_GAMEKIT_DIST;", `const checkout = process.env.TAKRAW_GAMEKIT_DIST;
-            // Diagnostics only: host/worker built from unpublished GameKit source, not the immutable application lock.
-            const sdkFolder = '.github/authority-fixture';
-            for (const name of ['simulation-host', 'simulation-host-worker']) {
-                const bytes = await readFile(sdkFolder + '/' + name + '.js');
-                lock.assets[name].sha256 = createHash('sha256').update(bytes).digest('hex');
-            }`);
-            fs.writeFileSync(path,code.replace("    const bytes = checkout", "    if (file === 'simulation-host.js' || file === 'simulation-host-worker.js') return readFile(sdkFolder + '/' + file);\n    const bytes = checkout"));
-            MJS
+          import fs from 'node:fs';
+          const path='scripts/simulation-assets.mjs';
+          const code=fs.readFileSync(path,'utf8').replace("const checkout = process.env.TAKRAW_GAMEKIT_DIST;", `const checkout = process.env.TAKRAW_GAMEKIT_DIST;
+          // Diagnostics only: host/worker built from unpublished GameKit source, not the immutable application lock.
+          const sdkFolder = '.github/authority-fixture';
+          for (const name of ['simulation-host', 'simulation-host-worker']) {
+              const bytes = await readFile(sdkFolder + '/' + name + '.js');
+              lock.assets[name].sha256 = createHash('sha256').update(bytes).digest('hex');
+          }`);
+          fs.writeFileSync(path,code.replace("    const bytes = checkout", "    if (file === 'simulation-host.js' || file === 'simulation-host-worker.js') return readFile(sdkFolder + '/' + file);\n    const bytes = checkout"));
+          MJS
           fi
           npm run build:simulation
           npm run build:simulation

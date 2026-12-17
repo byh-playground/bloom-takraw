@@ -652,6 +652,8 @@ function bindSimulationPacketTransport({
         QUEUE.push({ seq: message.seq, bytes: BYTES });
         pendingBytes += BYTES.length;
         drain();
+      } else if (!closed && message.kind === "release") {
+        finish("closed");
       }
       return true;
     },

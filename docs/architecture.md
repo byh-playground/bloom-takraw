@@ -429,7 +429,7 @@ runtime의 `contact`·`ground` 어댑터(`runtime/match-events.js`)는 `presenta
 
 ## Community 실행
 
-`src/main.js`는 SDK v3를 먼저 연결합니다. 독립 실행은 기존 홈을 열며, 커뮤니티에서는 `community/hd.json`에 선언한 장판을 활성화한 뒤에만 런타임·클럽·물리·렌더러를 엽니다. `community/`의 건물 및 경기장 데이터와 `src/community/`의 SDK가 정적 Pages에 함께 게시됩니다.
+`index.html`은 언어·페이지 문구 모듈과 경기 본체를 `modulepreload`로 미리 받습니다. SDK는 `data-community-entry`가 표시된 링크의 배포 주소를 그대로 사용하고, `src/main.js`는 SDK가 넘긴 `importGame()`으로만 본체를 실행합니다. 독립 실행은 기존 홈을 열며, 커뮤니티에서는 `community/hd.json`에 선언한 장판을 활성화한 뒤에만 런타임·클럽·물리·렌더러를 엽니다. `community/`의 건물 및 경기장 데이터와 `src/community/`의 SDK가 정적 Pages에 함께 게시됩니다.
 
 `CommunityLaunch`는 개인 입장에서는 기존 모드와 대화상자를 사용합니다. 두 명이 준비한 경기에서는 이번 대기방의 역할과 방 번호, 신호 전달자를 `NetworkLink`에 전달합니다. 공개 방 찾기나 방 번호 입력을 거치지 않습니다. 물리와 경기 진행은 기존 GameKit Worker 세션을 공유합니다. 두 참가자의 연결과 세션 동기화가 완료돼야 대기방에 시작을 알립니다.
 

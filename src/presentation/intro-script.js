@@ -47,7 +47,7 @@ class TakrawIntroScript {
         if (name === 'watch') return Boolean(runtime?.ready && runtime.watch(this.config.seed));
         if (name.startsWith('tick:')) {
             this.gateAt = null;
-            if ((runtime?.game?.state.tick ?? 0) < Number(name.slice(5))) return false;
+            if ((runtime?.matchView?.state.tick ?? 0) < Number(name.slice(5))) return false;
             this.gateAt = this.now();
             return true;
         }

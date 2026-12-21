@@ -13,7 +13,7 @@ const actions = [
     { id: 'online', surface: 'game', party: true },
 ];
 
-async function load(connection) {
+async function load(connection, importGame) {
     let boot = null;
     try {
         const [{ LOCALE }, { PAGE, BOOT }] = await Promise.all([
@@ -23,7 +23,7 @@ async function load(connection) {
         boot = BOOT;
         LOCALE.applyPage(document, PAGE);
         message.textContent = boot.loading();
-        const { bootTakraw } = await import('./runtime.js');
+        const { bootTakraw } = await importGame();
         await bootTakraw(connection);
     } catch (error) {
         if (connection) throw error;

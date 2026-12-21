@@ -296,6 +296,29 @@ function createActivation(data, send, release) {
     };
 }
 
+// The release graph stamps this one HTML dependency with its URL and integrity.
+// The browser fetches it without evaluation. Activation imports that exact URL.
+function gameEntry() {
+    const entries = document.head.querySelectorAll('link[data-community-entry]');
+    const entry = entries[0];
+    if (
+        entries.length !== 1 ||
+        entry.rel !== 'modulepreload' ||
+        !entry.getAttribute('href')?.trim() ||
+        entry.hasAttribute('media') ||
+        entry.crossOrigin === 'use-credentials'
+    )
+        throw Error('Expected one unconditional Community modulepreload');
+    const url = new URL(entry.href);
+    if (url.origin !== location.origin || !/\.m?js$/u.test(url.pathname) || url.hash)
+        throw Error('Invalid Community game module');
+    return url.href;
+}
+
+export function importCommunityGame() {
+    return import(gameEntry());
+}
+
 // Standby has no activation timeout: a player can stay in the hall indefinitely.
 export function joinCommunity({ actions, prepare, activate }) {
     if (
@@ -359,7 +382,10 @@ export function joinCommunity({ actions, prepare, activate }) {
             if (data.type === 'prepare' && !preparing) {
                 preparing = true;
                 Promise.resolve()
-                    .then(() => prepare?.(listeners.signal))
+                    .then(() => {
+                        gameEntry();
+                        return prepare?.(listeners.signal);
+                    })
                     .then(
                         () => {
                             prepared = true;
@@ -395,7 +421,7 @@ export function joinCommunity({ actions, prepare, activate }) {
 // Games with their own panel lifecycle use joinCommunity directly.
 export async function bootCommunityGame({ actions, load, showcase }) {
     if (typeof load !== 'function') throw TypeError('Expected a game loader');
-    if (!wantsCommunity()) return load(null);
+    if (!wantsCommunity()) return load(null, importCommunityGame);
     if (!Array.isArray(actions) || actions.some((action) => action.surface !== 'game'))
         throw Error('Game activations only');
     if (!showcase || typeof showcase.ready !== 'function')
@@ -408,7 +434,7 @@ export async function bootCommunityGame({ actions, load, showcase }) {
             if (connection.action === 'showcase')
                 return openCommunityShowcase(connection, showcase);
             started = true;
-            await load(connection);
+            await load(connection, importCommunityGame);
         },
     });
 }

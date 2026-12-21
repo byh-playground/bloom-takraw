@@ -150,8 +150,9 @@ function drawGround(x, y, n) {
     return [0xf0b76c, 0xec9e55, 0xf6b368, 0xf3a963][(Math.floor(py / 6) + Math.floor(px / 53)) % 4];
 }
 const pads = [
-    ['ai', 382, 180, '#70e3a0', 1],
-    ['training', 578, 180, '#9defff', 4],
+    ['showcase', 355, 180, '#e2a7ff', 6],
+    ['ai', 480, 180, '#70e3a0', 1],
+    ['training', 605, 180, '#9defff', 4],
     ['campaign', 382, 300, '#ffbe62', 0],
     ['online', 578, 300, '#ff875f', 2],
     ['ready', 480, 267, '#72ffc0'],

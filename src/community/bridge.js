@@ -1,4 +1,4 @@
-import { createCommunityDuel } from './community.generated.js';
+import { createCommunityDuel, openCommunityShowcase } from './community.generated.js';
 // One document advertises its capabilities before any game action runs.
 // A boot ID belongs to the document; each activation gets its own launch ID.
 export const sdkVersion = 3;
@@ -391,18 +391,22 @@ export function joinCommunity({ actions, prepare, activate }) {
     return { dispose };
 }
 
-// Single-use full-screen games defer startup until the pad is activated.
-// Panels that share a document use joinCommunity directly.
-export async function bootCommunityGame({ actions, load }) {
+// The isolated showcase can be reopened before the single-use game starts.
+// Games with their own panel lifecycle use joinCommunity directly.
+export async function bootCommunityGame({ actions, load, showcase }) {
     if (typeof load !== 'function') throw TypeError('Expected a game loader');
     if (!wantsCommunity()) return load(null);
     if (!Array.isArray(actions) || actions.some((action) => action.surface !== 'game'))
         throw Error('Game activations only');
+    if (!showcase || typeof showcase.ready !== 'function')
+        throw Error('Missing Community showcase');
     let started = false;
     return joinCommunity({
-        actions,
+        actions: [{ id: 'showcase', surface: 'panel' }, ...actions],
         async activate(connection) {
             if (started) throw Error('This game document has already started');
+            if (connection.action === 'showcase')
+                return openCommunityShowcase(connection, showcase);
             started = true;
             await load(connection);
         },

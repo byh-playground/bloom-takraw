@@ -1,0 +1,44 @@
+{
+    "version": 3,
+    "sdk": 3,
+    "id": "takraw",
+    "name": "블룸 발 배구",
+    "building": "building.json",
+    "interior": "interior.json",
+    "actions": [
+        {
+            "id": "ai",
+            "name": "AI 대전",
+            "surface": "game"
+        },
+        {
+            "id": "training",
+            "name": "훈련",
+            "surface": "game"
+        },
+        {
+            "id": "campaign",
+            "name": "도장깨기",
+            "surface": "game"
+        },
+        {
+            "id": "online",
+            "name": "친구 대전",
+            "surface": "game",
+            "party": true
+        }
+    ],
+    "rooms": [
+        {
+            "minPlayers": 1,
+            "maxPlayers": 1,
+            "actions": ["ai", "training", "campaign", "online"]
+        },
+        {
+            "minPlayers": 2,
+            "maxPlayers": 2,
+            "actions": ["ready"],
+            "startAction": "online"
+        }
+    ]
+}

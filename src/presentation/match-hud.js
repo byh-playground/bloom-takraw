@@ -19,6 +19,8 @@ class TakrawMatchHud {
         this.text = createTextSetter();
         this.node = document.getElementById('match-hud');
         this.endActions = document.getElementById('end-actions');
+        if (callbacks.embedded) document.getElementById('result-home').textContent = UI.toHall();
+        if (callbacks.paired) document.getElementById('rematch-button').hidden = true;
         this.replaying = false;
         this.timingToken = null;
         this.hitPopToken = null;
@@ -301,7 +303,11 @@ class TakrawMatchHud {
         document.getElementById('reward-retry').hidden = hud.matchReward?.status !== 'error';
         const guest = policy?.restart === 'hostCommand' && hud.localTeam !== 0;
         document.getElementById('rematch-button').disabled = guest;
-        document.getElementById('rematch-hint').hidden = !(ended && guest);
+        document.getElementById('rematch-hint').hidden = !(
+            ended &&
+            guest &&
+            !this.callbacks.paired
+        );
         if (ended)
             this.text(
                 'match-result',

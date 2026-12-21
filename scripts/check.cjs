@@ -34,7 +34,7 @@ for (const directory of ['src', 'scripts', 'tests']) {
             else {
                 const workerImport =
                     specifier.startsWith('@bloom-gamekit/') &&
-                    name.startsWith('runtime/authority-') &&
+                    name.split(path.sep).join('/').startsWith('runtime/authority-') &&
                     lock.assets[specifier.slice('@bloom-gamekit/'.length)];
                 requireCondition(map[specifier] || workerImport, `Unmapped import ${specifier}`);
                 used.add(specifier);

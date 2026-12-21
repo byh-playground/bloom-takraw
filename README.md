@@ -4,6 +4,10 @@
 
 **[바로 플레이](https://byh-playground.github.io/bloom-takraw/)** · [BLOOM PLAYGROUND](https://byh-playground.github.io/bloom-world/playground/)
 
+## 별빛 광장에서 플레이
+
+[BLOOM Community](https://byh-playground.github.io/bloom-community/)의 발 배구 경기장에 혼자 들어가면 AI 대전, 훈련, 도장깨기 또는 친구와의 방 코드 대전을 고를 수 있습니다. 두 명이 손잡고 들어가면 준비 장판이 나타납니다. 둘 다 준비하면 서로 대전하고 경기 중 메뉴나 결과의 **대기방으로**를 눌러 복귀합니다. 세 명 이상은 함께 입장할 수 없습니다.
+
 ## 플레이 화면
 
 ![발배구 실제 플레이](docs/media/gameplay.gif)

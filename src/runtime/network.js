@@ -112,6 +112,7 @@ function failurePhase(cause) {
 class NetworkLink {
     constructor({
         activeRoom,
+        duel,
         resumeAdapter,
         recordError,
         trackFailure,
@@ -121,6 +122,7 @@ class NetworkLink {
         onFirstConnected,
         onHandshakeTimeout,
     }) {
+        this.duel = duel;
         this.activeRoom = activeRoom;
         this.resumeAdapter = resumeAdapter;
         this.recordError = recordError;
@@ -248,11 +250,12 @@ class NetworkLink {
             role: action,
             room: roomCode,
             namespace: TAKRAW_RUNTIME.network.namespace,
+            ...this.duel,
             resume: { adapter: this.resumeAdapter, key: `room:${roomCode}`, reset: !resuming },
             maxPlayers: 2,
             timeoutMs: TAKRAW_RUNTIME.network.timeout,
             peerTimeoutMs: TAKRAW_RUNTIME.network.peerTimeout,
-            relays: TAKRAW_RUNTIME.network.relays,
+            relays: this.duel ? [] : TAKRAW_RUNTIME.network.relays,
             rtcConfig: { iceServers: TAKRAW_RUNTIME.network.iceServers },
             signal: connection.abort.signal,
             onStatus: (event) => {
@@ -265,8 +268,8 @@ class NetworkLink {
             return null;
         }
         this.room = capability;
-        if (!resuming) this.remember({ role: action, room: capability.room });
-        this.set({ canResume: true });
+        if (!resuming && !this.duel) this.remember({ role: action, room: capability.room });
+        this.set({ canResume: !this.duel });
         this.event('room-created', `room=${capability.room} role=${action}`);
         return capability;
     }

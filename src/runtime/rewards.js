@@ -121,8 +121,18 @@ class MatchRewards {
             return;
         this.timer = window.setTimeout(() => {
             this.timer = null;
-            this.save();
+            this.saving = this.save();
         }, 0);
+    }
+
+    /** 대기방 복귀로 문서를 닫기 전에 현재 보상 저장까지 끝낸다. */
+    async finishSaving() {
+        if (this.timer !== null) {
+            window.clearTimeout(this.timer);
+            this.timer = null;
+            this.saving = this.save();
+        }
+        await this.saving;
     }
 
     async save() {

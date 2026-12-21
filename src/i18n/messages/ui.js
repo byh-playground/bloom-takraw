@@ -413,6 +413,7 @@ const UI = LOCALE.messages({
         ko: '온라인 경기에서는 메뉴를 열어도 상대의 경기가 계속돼요.',
         en: 'In an online match the game keeps going for your opponent while the menu is open.',
     },
+    toHall: { ko: '대기방으로', en: 'Return to hall' },
     toHome: { ko: '처음 화면으로', en: 'Back to home' },
     networkIntroA: {
         ko: '방을 만들고 코드를 친구에게 전달하세요.',

@@ -24,9 +24,9 @@ const SAVE_STORES = Object.freeze({
  *   resume: 방 복귀 어댑터. 마지막으로 연 방(activeRoom)과 transport의 방별 identity가 같은 어댑터의 레코드다.
  *   openClubSave: 클럽이 자기 저장 레코드를 열 때 쓰는 함수.
  */
-function createRuntimeStores({ isolated }) {
+function createRuntimeStores({ isolated, ephemeralRoom = false }) {
     const adapter = (store) => (isolated ? memoryAdapter() : SAVE_STORES[store]());
-    const resume = adapter('resume');
+    const resume = ephemeralRoom ? memoryAdapter() : adapter('resume');
     const activeRoom = createSave({
         adapter: resume,
         key: 'active-room',

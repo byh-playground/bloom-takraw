@@ -426,3 +426,11 @@ runtime의 `contact`·`ground` 어댑터(`runtime/match-events.js`)는 `presenta
 | `spike` | `seed`, `tick`, `camera=x,y,z,tx,ty,tz,fov`    | `watch`와 같은 재생을 고정 카메라로 그리고 HUD를 숨긴다.                                                                                      |
 | `match` | `seed`, `every=1`(선택)                        | 시드를 고정한 AI 대전을 실제 시간으로 연다. `every=1`이면 모든 득점을 리플레이한다.                                                           |
 | `club`  | `seed`, `credits`·`draws`·`unreadable=1`(선택) | 시드로 만든 새 클럽(메모리 저장)의 팀 관리 화면. `unreadable=1`은 옛 형식 저장이 있어 읽지 못한 저장의 **기록 지우고 새로 시작** 화면을 연다. |
+
+## Community 실행
+
+`src/main.js`는 SDK v3를 먼저 연결합니다. 독립 실행은 기존 홈을 열며, 커뮤니티에서는 `community/hd.json`에 선언한 장판을 활성화한 뒤에만 런타임·클럽·물리·렌더러를 엽니다. `community/`의 건물 및 경기장 데이터와 `src/community/`의 SDK가 정적 Pages에 함께 게시됩니다.
+
+`CommunityLaunch`는 개인 입장에서는 기존 모드와 대화상자를 사용합니다. 두 명이 준비한 경기에서는 이번 대기방의 역할과 방 번호, 신호 전달자를 `NetworkLink`에 전달합니다. 공개 방 찾기나 방 번호 입력을 거치지 않습니다. 물리와 경기 진행은 기존 GameKit Worker 세션을 공유합니다. 두 참가자의 연결과 세션 동기화가 완료돼야 대기방에 시작을 알립니다.
+
+클럽과 소리 설정은 원래 저장소를 사용하고, 대기방 실행의 연결 복구 기록은 문서 수명 동안만 메모리에 둡니다. 기존 독립 실행의 복귀 정보를 불러오거나 덮어쓰지 않습니다. 메뉴·결과에서 나갈 때 보상 저장을 기다린 뒤 런타임을 정리합니다. 2인 재대전은 대기방에서 다시 준비하여 시작합니다.

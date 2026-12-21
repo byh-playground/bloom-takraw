@@ -847,6 +847,10 @@ class TakrawClub {
                 '저장 레코드 JSON UTF-8 크기 추정값. IndexedDB 실제 디스크 사용량과 다릅니다.',
         };
     }
+    finishSaving() {
+        return this.pending;
+    }
+
     dispose() {
         this.disposed = true;
         this.stopExternal?.();

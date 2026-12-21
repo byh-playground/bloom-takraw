@@ -28,6 +28,10 @@ jobs:
                   test -s manifest.webmanifest
                   test -s sw.js
                   test -s src/main.js
+                  test -s src/community/bridge.js
+                  test -s community/hd.json
+                  test -s community/building.json
+                  test -s community/interior.json
                   test -s styles/app.css
                   test -d assets
                   test -d pwa

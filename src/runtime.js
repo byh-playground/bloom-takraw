@@ -12,6 +12,7 @@ import { RuntimeAudio, takrawBgmLevel } from './runtime/audio.js';
 import { RuntimeInput } from './runtime/input.js';
 import { MatchRewards } from './runtime/rewards.js';
 import { MatchRecord } from './runtime/match-record.js';
+import { CommunityLaunch } from './runtime/community-launch.js';
 import { NetworkLink } from './runtime/network.js';
 import { MatchSession } from './runtime/match-session.js';
 import { RenderLoop } from './runtime/render-loop.js';
@@ -38,6 +39,7 @@ import { RUNTIME } from './i18n/messages/runtime.js';
  * 클럽은 확인용 장면이 바꿔 끼울 수 있어 역시 조회 함수로 읽는다.
  */
 function takrawUiCallbacks({
+    launch,
     match,
     net,
     metrics,
@@ -54,7 +56,10 @@ function takrawUiCallbacks({
     // 화면 이동 지표: 주소가 확정될 때마다 오지만 같은 화면에 다시 들어온 것(교정·재렌더)은 보내지 않는다.
     let lastScreen = null;
     return {
+        embedded: Boolean(launch),
+        paired: Boolean(launch?.duel),
         onScreen(screen) {
+            launch?.screen(screen);
             if (screen === lastScreen || screen === 'showcase') return;
             lastScreen = screen;
             metrics.track('screen', screen, 'enter');
@@ -72,7 +77,7 @@ function takrawUiCallbacks({
                 net.set({ state: 'idle', count: 0, message: RUNTIME.netChoose() });
             } else match.startLocal(nextMode);
         },
-        onRestart: () => match.restart(),
+        onRestart: () => (launch?.duel ? launch.leave() : match.restart()),
         diagnosticText: diagnosticReport,
         onWatch: (seed) => {
             metrics.track('menu', 'watch_seed', 'click');
@@ -203,7 +208,8 @@ async function installTakrawDebugScenes({
     });
 }
 
-async function bootTakraw() {
+async function bootTakraw(connection = null) {
+    const launch = connection && new CommunityLaunch(connection);
     const config = TAKRAW_CONFIG;
     const dependencyState = Object.fromEntries(
         [
@@ -280,7 +286,7 @@ async function bootTakraw() {
         }
     }
 
-    const stores = createRuntimeStores({ isolated });
+    const stores = createRuntimeStores({ isolated, ephemeralRoom: Boolean(launch) });
     const { resume: resumeAdapter, activeRoom, soundSettings, openClubSave } = stores;
 
     /**
@@ -290,15 +296,20 @@ async function bootTakraw() {
     const net = new NetworkLink({
         activeRoom,
         resumeAdapter,
+        duel: launch?.duel,
         recordError,
         trackFailure,
         isDisposed: () => disposed,
-        onChange: (snapshot) => ui?.setNetwork(snapshot),
+        onChange(snapshot) {
+            ui?.setNetwork(snapshot);
+            launch?.network(snapshot);
+        },
         onRosterChange() {
             match.resyncAfterRoster();
         },
         onFirstConnected() {
             ui.showGame('online');
+            launch?.connected();
             ui.canvas.focus({ preventScroll: true });
         },
         onHandshakeTimeout: () => match.stop(),
@@ -494,6 +505,7 @@ async function bootTakraw() {
 
     ui = new TakrawUI(
         takrawUiCallbacks({
+            launch,
             match,
             net,
             metrics,
@@ -523,7 +535,7 @@ async function bootTakraw() {
             return false;
         },
     );
-    const activeRoomLoad = net.loadResume();
+    const activeRoomLoad = launch ? null : net.loadResume();
     listen(window, 'pagehide', () => runtime.dispose());
     // BFCache에서는 이미 정리한 물리·저장 연결을 새 부팅으로 복원한다.
     window.addEventListener('pageshow', (event) => {
@@ -605,6 +617,10 @@ async function bootTakraw() {
         renderLoop.start();
         const query = new URLSearchParams(location.search),
             watchParam = query.get(TAKRAW_RUNTIME.watch.param);
+        if (launch) {
+            await launch.start({ match, ui, runtime, rewards, club });
+            return runtime;
+        }
         if (watchParam !== null && /^\d+$/.test(watchParam)) match.startWatch(watchParam);
         if (TAKRAW_LAUNCH.debug)
             await installTakrawDebugScenes({

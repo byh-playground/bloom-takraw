@@ -1,20 +1,21 @@
 {
     "name": "bloom-takraw",
-    "version": "0.32.8",
+    "version": "0.32.9",
     "private": true,
     "description": "블룸 발 배구 — Rapier 기반 3D 온라인 스포츠 게임",
     "engines": {
         "node": ">=22"
     },
     "scripts": {
-        "build:pages": "node scripts/stage-pages.mjs",
+        "build:pages": "node scripts/verify-community-sdk.mjs && node scripts/stage-pages.mjs",
         "dev": "node scripts/dev-server.cjs",
-        "check": "node scripts/check.cjs",
+        "check": "node scripts/verify-community-sdk.mjs && node scripts/check.cjs",
         "test": "node scripts/test.cjs",
         "verify:dependencies": "node scripts/verify-dependencies.cjs",
         "build:itch": "node ../bloom-publisher/bin/bloom-publisher.mjs build --project . --platform itch",
         "build:simulation": "node scripts/simulation-assets.mjs && node scripts/pwa-release.mjs",
-        "check:simulation": "node scripts/simulation-assets.mjs --check && node scripts/pwa-release.mjs --check"
+        "check:simulation": "node scripts/simulation-assets.mjs --check && node scripts/pwa-release.mjs --check",
+        "lint:bloom": "node tools/vendor/bloom-lint/run.mjs"
     },
     "devDependencies": {
         "@dimforge/rapier3d-compat": "0.21.0",
@@ -22,6 +23,7 @@
         "esbuild": "0.28.2",
         "eslint": "9.39.5",
         "eslint-plugin-html": "8.2.1",
+        "eslint-plugin-sonarjs": "4.2.1",
         "globals": "17.14.0",
         "playwright": "1.63.0",
         "prettier": "3.9.10"

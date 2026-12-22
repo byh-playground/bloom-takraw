@@ -1,6 +1,6 @@
 // 확인용 주소 장면(`?debug=1&scene=…`, src/debug-scenes.js) 하나를 헤드리스 Chromium으로 열어 state·hash를 출력한다.
 // 판정하지 않는 도구다(시험이 아님). 실행기는 gamekit debug-tools의 runDebugScene(scripts/vendor/gamekit/debug-scene.mjs,
-// gamekit.lock.json의 tools에 dist commit·SHA-256 고정)이고, 이 파일은 체크아웃 하나를 여는 방법만 넘긴다.
+// gamekit.lock.json의 tools에 버전 태그·SHA-256 고정)이고, 이 파일은 체크아웃 하나를 여는 방법만 넘긴다.
 //
 //   node scripts/debug-scene.mjs "scene=watch&seed=1252&tick=844" --compare ../bloom-takraw-base
 //   node scripts/debug-scene.mjs "scene=spike&seed=22591&tick=581&camera=…" --capture out.png

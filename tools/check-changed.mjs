@@ -48,4 +48,5 @@ if (authorityChanged) {
     execFileSync(process.execPath, ['scripts/pwa-release.mjs', '--check'], { stdio: 'inherit' });
 }
 execFileSync(process.execPath, ['scripts/check-page-i18n.cjs'], { stdio: 'inherit' });
+execFileSync(process.execPath, ['scripts/verify-community-sdk.mjs'], { stdio: 'inherit' });
 console.log('Changed files: ' + changed.length);

@@ -611,6 +611,8 @@ async function bootTakraw(connection = null) {
         match.render();
         view.warmUp();
         boot.advance('ready');
+        // The unified showcase ready flag: the demo host polls this alone.
+        document.documentElement.dataset.showcaseReady = '1';
         boot.show('', false);
         ui.showHome();
         trackBoot(bootMark('ready'));

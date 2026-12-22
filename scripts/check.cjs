@@ -16,6 +16,10 @@ execFileSync(process.execPath, [path.join(root, 'scripts/check-page-i18n.cjs')],
     cwd: root,
     stdio: 'inherit',
 });
+execFileSync(process.execPath, [path.join(root, 'scripts/check-community-actions.mjs')], {
+    cwd: root,
+    stdio: 'inherit',
+});
 const used = new Set();
 for (const directory of ['src', 'scripts', 'tests']) {
     for (const name of fs.readdirSync(path.join(root, directory), { recursive: true })) {
@@ -50,7 +54,7 @@ for (const match of html.matchAll(/(?:src|href)="(\.\/[^"?#]+)"/g))
 for (const [name, entry] of Object.entries(lock.modules)) {
     const alias = '@bloom-gamekit/' + name;
     requireCondition(
-        map[alias] === entry.url && entry.url.includes('@' + lock.distCommit + '/'),
+        map[alias] === entry.url && entry.url.includes('@' + lock.version + '/'),
         `GameKit link drift: ${name}`,
     );
     requireCondition(/^[a-f0-9]{64}$/.test(entry.sha256), `Missing digest: ${name}`);
@@ -58,12 +62,9 @@ for (const [name, entry] of Object.entries(lock.modules)) {
     requireCondition(integrity?.[entry.url] === sri, `GameKit import integrity drift: ${name}`);
     requireCondition(used.has(alias), `Unused dependency: ${name}`);
 }
-// Node 도구(pwa-build.mjs)는 저장소에 복사본을 두고 같은 dist commit·SHA-256에 고정한다.
+// Node 도구(pwa-build.mjs)는 저장소에 복사본을 두고 같은 버전 태그·SHA-256에 고정한다.
 for (const [name, entry] of Object.entries(lock.tools)) {
-    requireCondition(
-        entry.url.includes('@' + lock.distCommit + '/'),
-        `GameKit tool drift: ${name}`,
-    );
+    requireCondition(entry.url.includes('@' + lock.version + '/'), `GameKit tool drift: ${name}`);
     const digest = crypto
         .createHash('sha256')
         .update(fs.readFileSync(path.join(root, entry.file)))

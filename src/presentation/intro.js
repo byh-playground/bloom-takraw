@@ -17,7 +17,7 @@ class TakrawIntro {
             launcher,
             playSelector,
             durationMs: TAKRAW_INTRO.durationMs,
-            ready: (win) => Boolean(win.__takraw?.ready),
+            ready: (win) => win.document?.documentElement?.dataset.showcaseReady === '1',
             timeline: this.script
                 .timeline()
                 .map((item) =>

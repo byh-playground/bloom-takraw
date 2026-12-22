@@ -332,15 +332,43 @@ export function importCommunityGame() {
     return globalThis.BloomGameLoader.importGame(gameEntry());
 }
 
+// One showcase declaration shape for every game: title is a { ko, en } pair
+// and tips are localized lines. src defaults to the isolated demo address
+// and readiness defaults to the demo document's data-showcase-ready="1"
+// flag, so games declare neither. A game with a different demo document
+// (Soulmori's preview) overrides src only.
+export function normalizeShowcase(showcase) {
+    if (showcase === undefined) return undefined;
+    const { title, tips } = showcase ?? {};
+    if (
+        !title ||
+        typeof title !== 'object' ||
+        typeof title.ko !== 'string' ||
+        !title.ko.trim() ||
+        typeof title.en !== 'string' ||
+        !title.en.trim() ||
+        !Array.isArray(tips) ||
+        !tips.length ||
+        (showcase.src !== undefined && (typeof showcase.src !== 'string' || !showcase.src)) ||
+        (showcase.ready !== undefined && typeof showcase.ready !== 'function')
+    )
+        throw Error('Invalid Community showcase');
+    return {
+        src: './?showcaseDemo=1',
+        ready: (win) => win.document?.documentElement?.dataset.showcaseReady === '1',
+        ...showcase,
+    };
+}
+
 // Standby has no activation timeout: a player can stay in the hall indefinitely.
-export function joinCommunity({ actions, showcase, prepare, activate }) {
+export function joinCommunity({ actions, showcase: declaredShowcase, prepare, activate }) {
+    const showcase = normalizeShowcase(declaredShowcase);
     if (
         typeof activate !== 'function' ||
         !Array.isArray(actions) ||
         !actions.length ||
         !actions.every((a) => validAction(a?.id, a?.surface)) ||
-        (showcase !== undefined &&
-            (typeof showcase?.ready !== 'function' || actions.some((a) => a.id === 'showcase')))
+        (showcase !== undefined && actions.some((a) => a.id === 'showcase'))
     )
         throw Error('Invalid Community client');
     // The showcase is part of the default SDK flow: entering the room starts
@@ -473,8 +501,7 @@ export async function bootCommunityGame({ actions, load, showcase }) {
     }
     if (!Array.isArray(actions) || actions.some((action) => action.surface !== 'game'))
         throw Error('Game activations only');
-    if (!showcase || typeof showcase.ready !== 'function')
-        throw Error('Missing Community showcase');
+    if (!showcase) throw Error('Missing Community showcase');
     let started = false;
     return joinCommunity({
         actions,
@@ -482,7 +509,25 @@ export async function bootCommunityGame({ actions, load, showcase }) {
         async activate(connection) {
             if (started) throw Error('This game document has already started');
             started = true;
-            await load(connection, importCommunityGame);
+            // A standalone boot gate can stay open for a manual reload. A hall
+            // must cancel the joint launch as soon as that gate reports
+            // failure through the shared data-boot-state flag, even while the
+            // game module is still loading.
+            const gate = document.documentElement;
+            const watch = new MutationObserver(() => {
+                if (gate.dataset.bootState === 'failed')
+                    connection.fail('게임 리소스를 불러오지 못했어요.');
+                if (['failed', 'ready'].includes(gate.dataset.bootState)) watch.disconnect();
+            });
+            watch.observe(gate, { attributes: true, attributeFilter: ['data-boot-state'] });
+            connection.signal.addEventListener('abort', () => watch.disconnect(), {
+                once: true,
+            });
+            try {
+                await load(connection, importCommunityGame);
+            } finally {
+                watch.disconnect();
+            }
         },
     });
 }

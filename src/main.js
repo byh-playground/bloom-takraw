@@ -34,6 +34,8 @@ async function load(connection, importGame) {
     }
 }
 // 기존 소개영상과 같은 격리 관전 경기. 저장·매칭은 열지 않고 첫 득점 뒤 다시 서브한다.
+// 닫을 때 런타임을 버리지 않고 일시정지만 건다(runtime.suspendShowcase): 같은 문서를 다시 열면
+// start가 관전을 새로 열고, 숨긴 구간의 정지는 일시정지 규약(bindShowcasePause)이 맡는다.
 const showcase = {
     title: TAKRAW_INTRO.title,
     tips: [
@@ -47,7 +49,7 @@ const showcase = {
     start(win) {
         const runtime = win.__takraw;
         if (!runtime.watch(TAKRAW_INTRO.seed)) throw Error('Showcase match unavailable');
-        return () => runtime.dispose();
+        return () => runtime.suspendShowcase();
     },
 };
 await bootCommunityGame({ actions, load, showcase });

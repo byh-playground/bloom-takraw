@@ -567,7 +567,14 @@ class MatchSession {
             return;
         point.restarting = true;
         setTimeout(() => {
-            if (token === this.run && TAKRAW_MODE_POLICY[this.mode]?.loopsFirstPoint)
+            // 일시정지(쇼케이스 숨김 포함) 중에는 다시 열지 않는다. open이 paused를 풀어 숨긴 채
+            // 시뮬이 돌아 버린다. restarting을 되돌리면 재개 뒤 첫 advance에서 다시 예약된다.
+            point.restarting = false;
+            if (
+                token === this.run &&
+                !this.paused &&
+                TAKRAW_MODE_POLICY[this.mode]?.loopsFirstPoint
+            )
                 this.startWatch(this.watch.seed);
         }, 0);
     }

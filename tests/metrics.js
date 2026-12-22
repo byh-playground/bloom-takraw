@@ -3,8 +3,8 @@ import { TAKRAW_RUNTIME } from '../src/config/runtime.js';
 
 const ORIGIN = new URL(TAKRAW_RUNTIME.metrics.endpoint).origin;
 const LOCK = JSON.parse(fs.readFileSync(new URL('../gamekit.lock.json', import.meta.url)));
-// 재계산 도구는 게임이 쓰지 않아 import map에 없다. 같은 dist 커밋에서 직접 불러온다.
-const REPLAY_URL = `https://cdn.jsdelivr.net/gh/byh-playground/bloom-gamekit@${LOCK.distCommit}/replay.js`;
+// 재계산 도구는 게임이 쓰지 않아 import map에 없다. 같은 버전 태그에서 직접 불러온다.
+const REPLAY_URL = `https://cdn.jsdelivr.net/gh/byh-playground/bloom-gamekit@${LOCK.version}/replay.js`;
 
 /** 지표 요청을 가로채 기록한다. 시험은 운영 수집 서버로 보내지 않는다. */
 export async function captureMetrics(context) {

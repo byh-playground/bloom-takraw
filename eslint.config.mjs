@@ -16,6 +16,8 @@ export default [
             '**/assets/atlases/**',
             '**/assets/generated/**',
             'scripts/vendor/**',
+            'src/community/browser-loader.js',
+            '.browser-kit/**',
             'sw.js',
             'artifacts/**',
         ],

@@ -1,12 +1,13 @@
 {
     "name": "bloom-takraw",
-    "version": "0.32.3",
+    "version": "0.32.4",
     "private": true,
     "description": "블룸 발 배구 — Rapier 기반 3D 온라인 스포츠 게임",
     "engines": {
         "node": ">=22"
     },
     "scripts": {
+        "build:pages": "node scripts/stage-pages.mjs",
         "dev": "node scripts/dev-server.cjs",
         "check": "node scripts/check.cjs",
         "test": "node scripts/test.cjs",

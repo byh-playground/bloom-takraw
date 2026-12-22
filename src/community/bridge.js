@@ -1,4 +1,7 @@
 import { createCommunityDuel, createCommunityShowcase } from './community.generated.js';
+// Demo documents bind the pause convention through the bridge they already
+// import; the implementation lives in the GameKit community module.
+export { bindShowcasePause } from './community.generated.js';
 // One document advertises its capabilities before any game action runs.
 // A boot ID belongs to the document; each activation gets its own launch ID.
 export const sdkVersion = 3;

@@ -26,6 +26,7 @@ import { takrawUnitStream } from './simulation/random.js';
 import { TakrawUI } from './presentation/ui.js';
 import { TakrawIntro } from './presentation/intro.js';
 import { TAKRAW_LAUNCH } from './launch.js';
+import { bindShowcasePause } from './community/bridge.js';
 import { LOCALE } from './i18n/locale.js';
 import { RUNTIME } from './i18n/messages/runtime.js';
 
@@ -340,6 +341,29 @@ async function bootTakraw(connection = null) {
         onFrame: (frameTimeMs) => match.frame(frameTimeMs),
     });
 
+    // 쇼케이스 시연(?showcaseDemo=1) 일시정지 규약: 호스트가 숨긴 구간(열기 전 프리로드·닫은 뒤)에는
+    // 문서 루트 data-showcase-paused="1"과 window 이벤트로 알린다. pause는 시뮬(hold)과 렌더(RAF)를 함께
+    // 멈추고, resume은 둘을 다시 켠다. 부팅 전에 이미 paused면 bind가 즉시 pause를 부르고, 부팅 완료
+    // 시점의 렌더 시작도 이 상태를 존중한다. 재개 때 authority hold 해제가 시뮬 시계를, RenderLoop의
+    // pacer rebase와 skipInterval이 렌더 간격을 각각 다시 잡아 숨긴 시간만큼 dt가 튀지 않는다.
+    let showcasePaused = false;
+    function pauseShowcase() {
+        if (disposed || showcasePaused) return;
+        showcasePaused = true;
+        renderLoop.stop();
+        match.setPaused(true);
+    }
+    function resumeShowcase() {
+        if (disposed || !showcasePaused) return;
+        showcasePaused = false;
+        view?.renderStats.metrics.skipInterval();
+        match.setPaused(false);
+        if (boot.ready) renderLoop.start();
+    }
+    const unbindShowcasePause = demo
+        ? bindShowcasePause({ pause: pauseShowcase, resume: resumeShowcase })
+        : null;
+
     /**
      * 놀이를 멈춘 실패를 성격별 분류로 지표에 보낸다(README "게임 지표"). 오류 메시지·스택은 보내지 않는다.
      *   fault/<simulation·desync·sync>/fail: 게임 결함 의심
@@ -433,7 +457,20 @@ async function bootTakraw(connection = null) {
         get ready() {
             return boot.ready;
         },
-        watch: (seed) => match.startWatch(seed),
+        watch(seed) {
+            const started = match.startWatch(seed);
+            // 숨긴 채로 관전을 열면(open이 paused를 푼다) resume 신호가 올 때까지 다시 hold한다.
+            if (started && showcasePaused) match.setPaused(true);
+            return started;
+        },
+        /**
+         * 쇼케이스 패널을 닫을 때의 정리. 런타임을 버리지 않고 일시정지만 건다: 닫은 문서를
+         * 다시 열면 호스트가 start(watch)를 다시 부르거나 resume만 보내는데, 어느 쪽이든
+         * 살아 있는 런타임이 받아 재개한다. 최종 종료는 호스트가 iframe 문서를 제거한다.
+         */
+        suspendShowcase() {
+            pauseShowcase();
+        },
         readReplay: async () => (await match.authority.request('export-replay')).replay,
         /** 소개영상 화면(?showcaseDemo=1)에서만: 대본이 장마다 게임 화면을 띄운다. draw는 intro.drawCard 선수의 뽑기 연출, none은 닫기. */
         showcase(scene, intro) {
@@ -483,6 +520,7 @@ async function bootTakraw(connection = null) {
         /** 정리 순서: 세션·연결 → 그리기 주기 → 리스너 → 보상 → 소개 → PWA → 클럽 → 화면 → 입력 → 오디오 → 저장소 → 뷰 → 리플레이 → 물리. */
         dispose() {
             if (disposed) return;
+            unbindShowcasePause?.();
             match.stop({ preserveResume: true });
             net.dispose();
             disposed = true;
@@ -616,7 +654,7 @@ async function bootTakraw(connection = null) {
         boot.show('', false);
         ui.showHome();
         trackBoot(bootMark('ready'));
-        renderLoop.start();
+        if (!showcasePaused) renderLoop.start();
         const query = new URLSearchParams(location.search),
             watchParam = query.get(TAKRAW_RUNTIME.watch.param);
         if (launch) {

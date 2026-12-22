@@ -64,10 +64,7 @@ for (const [name, entry] of Object.entries(lock.modules)) {
 }
 // Node 도구(pwa-build.mjs)는 저장소에 복사본을 두고 같은 버전 태그·SHA-256에 고정한다.
 for (const [name, entry] of Object.entries(lock.tools)) {
-    requireCondition(
-        entry.url.includes('@' + lock.version + '/'),
-        `GameKit tool drift: ${name}`,
-    );
+    requireCondition(entry.url.includes('@' + lock.version + '/'), `GameKit tool drift: ${name}`);
     const digest = crypto
         .createHash('sha256')
         .update(fs.readFileSync(path.join(root, entry.file)))

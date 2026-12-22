@@ -1,13 +1,13 @@
 {
     "sdk": 3,
     "gamekit": {
-        "tag": "v0.69.15",
-        "distCommit": "af9e59a9c0e7ace2d86296d0df783bd568290caf",
+        "tag": "v0.69.16",
+        "distCommit": "b01d4348d255f6529fb13c6ec12839f7e0a0444c",
         "module": "community.js"
     },
     "files": {
         "bridge.js": "ea3d8a6594c9c9f41472f40c258640df573ce8dfa311afbcb98308cf07cbb61e",
-        "community.generated.js": "f90ffb09750ce158db9961f34b58d4585efacb57be2f875dcd6ad28c4700031c",
+        "community.generated.js": "6d0dc22b9da92622630096b4f1b8f7232e2e0f2c8faa6392b91ab63a241a1f32",
         "browser-loader.js": "540affc4451baf3f5722852902dc31390dd172005f57ecab62bf6c7dd3195794"
     }
 }

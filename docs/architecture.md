@@ -73,7 +73,7 @@
 
 의존 방향은 config/data → motion/club → physics → game → UI, runtime → 각 소유자입니다. 보간용 `BodyPose` 클래스는 `runtime/presentation-feed.js`가 리셋마다 새로 만듭니다. 변경 가능한 전역으로 분리하지 않습니다. `window.__takraw`(`game`·`session`·`view`·`ready`·`watch`·`showcase`·`diagnostics`·`dispose`)가 진단·시험 진입점입니다.
 
-`scripts/dev-server.cjs`는 원본을 JS/CSS MIME으로 제공합니다. 상대 경로이므로 `/bloom-takraw/` 같은 하위 경로도 지원합니다. 정적 배포는 출처 스냅샷과 함께 박제된 권위 런타임 묶음을 그대로 사용합니다.
+`scripts/dev-server.cjs`는 원본을 JS/CSS MIME으로 제공합니다. 상대 경로이므로 `/bloom-takraw/` 같은 하위 경로도 지원합니다. Pages는 개발 원본을 dist에 복사한 뒤 GameKit 공통 도구로 브라우저 코드와 로더를 묶고 PWA 릴리스 주소와 무결성을 다시 검사합니다. 권위 시뮬레이션은 독립된 불변 자산을 사용합니다.
 
 ## UI 소유와 화면 주소
 

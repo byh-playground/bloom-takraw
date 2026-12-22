@@ -21,4 +21,6 @@ assets/generated/
 package-lock.json
 sw.js
 scripts/vendor/
+src/community/browser-loader.js
+.browser-kit/
 artifacts/

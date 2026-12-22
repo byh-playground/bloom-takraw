@@ -105,6 +105,15 @@ export function hostCommunityGame({ frame, origin, onState, onReturn, onSignal }
         if (data.version !== sdkVersion)
             return transition('failed', '게임과 마을의 SDK 버전이 달라요.');
         if (['closing', 'delayed'].includes(state)) return;
+        // A published host accepts only games built through the same delivery contract.
+        if (
+            document.querySelector('meta[name="bloom-gamekit-release"]') &&
+            (!frame.contentDocument?.querySelector(
+                'meta[name="bloom-gamekit-release"][content="1"]',
+            ) ||
+                !frame.contentWindow?.BloomGameLoader?.importGame)
+        )
+            return transition('failed', '게임 배포 파일을 확인해 주세요.');
         retire();
         bootId = data.bootId;
         actions = data.actions;
@@ -128,7 +137,11 @@ export function hostCommunityGame({ frame, origin, onState, onReturn, onSignal }
                 start();
                 return;
             }
-            if (data.type === 'failed' && state === 'preparing' && !data.launchId) {
+            if (
+                data.type === 'failed' &&
+                ['preparing', 'standby'].includes(state) &&
+                !data.launchId
+            ) {
                 transition('failed', '게임 리소스를 준비하지 못했어요.');
                 return;
             }
@@ -316,7 +329,7 @@ function gameEntry() {
 }
 
 export function importCommunityGame() {
-    return import(gameEntry());
+    return globalThis.BloomGameLoader.importGame(gameEntry());
 }
 
 // Standby has no activation timeout: a player can stay in the hall indefinitely.
@@ -345,6 +358,11 @@ export function joinCommunity({ actions, prepare, activate }) {
         listeners.abort();
         void active?.dispose();
     }
+    function reportLoadFailure() {
+        if (active) active.connection.fail('게임 파일을 불러오지 못했어요.');
+        else if (prepared) send('failed');
+    }
+    globalThis.addEventListener('bloom-game-load-error', reportLoadFailure, options);
     async function start(data) {
         if (!prepared || active || !validId(data.launchId) || retired.has(data.launchId)) return;
         if (
@@ -388,6 +406,11 @@ export function joinCommunity({ actions, prepare, activate }) {
                     })
                     .then(
                         () => {
+                            const loader = globalThis.BloomGameLoader;
+                            if (typeof loader?.importGame !== 'function' || loader.failure) {
+                                send('failed');
+                                return;
+                            }
                             prepared = true;
                             send('standby');
                         },
@@ -421,7 +444,14 @@ export function joinCommunity({ actions, prepare, activate }) {
 // Games with their own panel lifecycle use joinCommunity directly.
 export async function bootCommunityGame({ actions, load, showcase }) {
     if (typeof load !== 'function') throw TypeError('Expected a game loader');
-    if (!wantsCommunity()) return load(null, importCommunityGame);
+    if (!wantsCommunity()) {
+        try {
+            return await load(null, importCommunityGame);
+        } catch (error) {
+            globalThis.BloomGameLoader.reportFailure(error);
+            throw error;
+        }
+    }
     if (!Array.isArray(actions) || actions.some((action) => action.surface !== 'game'))
         throw Error('Game activations only');
     if (!showcase || typeof showcase.ready !== 'function')

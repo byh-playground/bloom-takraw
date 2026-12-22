@@ -37,7 +37,7 @@ npm ci
 npm run dev
 ```
 
-터미널에 표시된 주소를 브라우저에서 엽니다. 게임은 원본 HTML·모듈과 커밋된 권위 시뮬레이션 번들을 HTTP 서버에서 읽습니다. 물리·규칙·시뮬레이션 설정을 고치면 `npm run build:simulation`으로 번들과 배포 해시를 갱신합니다. `npm run check`, `npm test`, `npm run verify:dependencies`를 사용합니다.
+터미널에 표시된 주소를 브라우저에서 엽니다. 개발 시 게임은 원본 HTML·모듈과 커밋된 권위 시뮬레이션 번들을 HTTP 서버에서 읽습니다. 물리·규칙·시뮬레이션 설정을 고치면 `npm run build:simulation`으로 번들과 배포 해시를 갱신합니다. `npm run check`, `npm test`, `npm run verify:dependencies`를 사용합니다.
 
 ## 관련 문서
 
@@ -47,3 +47,5 @@ npm run dev
 - [개발 지침](AGENTS.md)
 - [이전 README 기록](docs/readme-archive.md)
 - [공통 개발 규칙](https://github.com/byh-playground/bloom-reference)
+
+공개 배포는 [Pages 워크플로](.github/workflows/pages.yml)처럼 GameKit v0.69.13의 `browser-build.mjs`와 `browser-loader.js`를 `.browser-kit/`에 준비하고 `npm ci`, `npm run build:pages` 순서로 실행합니다. 비어 있는 `dist/`에만 생성하며 브라우저 번들과 PWA 릴리스 검사를 통과한 결과물을 게시합니다.

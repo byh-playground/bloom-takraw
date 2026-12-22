@@ -27,6 +27,7 @@ async function load(connection, importGame) {
         await bootTakraw(connection);
     } catch (error) {
         if (connection) throw error;
+        if (window.parent !== window) window.BloomGameLoader.reportFailure(error);
         console.error(`[${TAKRAW_DIAGNOSTIC_NAME}]`, error);
         document.getElementById('boot-status').className = 'boot-status error';
         // Without the i18n module there is no language to write in; the reload button keeps its ↻ glyph.

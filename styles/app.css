@@ -4175,7 +4175,13 @@ body[data-showcase] .watch-form,
 body[data-showcase] .rotate-note,
 body[data-showcase] #end-actions,
 body[data-showcase] .modal-layer,
-body[data-showcase] .boot-status {
+body[data-showcase] .boot-status,
+body[data-showcase] .touch-controls,
+body[data-showcase] .training-coach,
+body[data-showcase] .rally-strip,
+body[data-showcase] .bottom-guide,
+body[data-showcase] .player-panel,
+body[data-showcase] .drive-feedback {
     display: none !important;
 }
 .home-panel .bloom-showcase-link {

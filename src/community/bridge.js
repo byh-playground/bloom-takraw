@@ -1,4 +1,4 @@
-import { createCommunityDuel, openCommunityShowcase } from './community.generated.js';
+import { createCommunityDuel, createCommunityShowcase } from './community.generated.js';
 // One document advertises its capabilities before any game action runs.
 // A boot ID belongs to the document; each activation gets its own launch ID.
 export const sdkVersion = 3;
@@ -333,14 +333,22 @@ export function importCommunityGame() {
 }
 
 // Standby has no activation timeout: a player can stay in the hall indefinitely.
-export function joinCommunity({ actions, prepare, activate }) {
+export function joinCommunity({ actions, showcase, prepare, activate }) {
     if (
         typeof activate !== 'function' ||
         !Array.isArray(actions) ||
         !actions.length ||
-        !actions.every((a) => validAction(a?.id, a?.surface))
+        !actions.every((a) => validAction(a?.id, a?.surface)) ||
+        (showcase !== undefined &&
+            (typeof showcase?.ready !== 'function' || actions.some((a) => a.id === 'showcase')))
     )
         throw Error('Invalid Community client');
+    // The showcase is part of the default SDK flow: entering the room starts
+    // the demo loading, and the pad only reveals what is already prepared.
+    let demo = null;
+    const ensureDemo = () =>
+        (demo ??= showcase === undefined ? null : createCommunityShowcase(showcase));
+    const advertised = showcase ? [{ id: 'showcase', surface: 'panel' }, ...actions] : actions;
     const target = globalThis.parent,
         origin = location.origin,
         bootId = crypto.randomUUID();
@@ -356,6 +364,7 @@ export function joinCommunity({ actions, prepare, activate }) {
     }
     function dispose() {
         listeners.abort();
+        void demo?.dispose();
         void active?.dispose();
     }
     function reportLoadFailure() {
@@ -366,7 +375,7 @@ export function joinCommunity({ actions, prepare, activate }) {
     async function start(data) {
         if (!prepared || active || !validId(data.launchId) || retired.has(data.launchId)) return;
         if (
-            !supports(actions, data.action, data.surface) ||
+            !supports(advertised, data.action, data.surface) ||
             (data.party !== undefined &&
                 !supportsParty(actions, data.action, data.surface, data.party))
         ) {
@@ -379,7 +388,11 @@ export function joinCommunity({ actions, prepare, activate }) {
         });
         active = instance;
         try {
-            await activate(instance.connection);
+            if (showcase && data.action === 'showcase') ensureDemo().open(instance.connection);
+            else {
+                if (data.surface === 'game') await demo?.dispose();
+                await activate(instance.connection);
+            }
         } catch (error) {
             console.error(error);
             instance.connection.fail('게임을 열지 못했어요.');
@@ -402,6 +415,12 @@ export function joinCommunity({ actions, prepare, activate }) {
                 Promise.resolve()
                     .then(() => {
                         gameEntry();
+                        try {
+                            ensureDemo()?.preload();
+                        } catch (error) {
+                            // A broken showcase must not block the game itself.
+                            console.error(error);
+                        }
                         return prepare?.(listeners.signal);
                     })
                     .then(
@@ -431,7 +450,7 @@ export function joinCommunity({ actions, prepare, activate }) {
         options,
     );
     send('ready', {
-        actions: actions.map(({ id, surface, party }) => ({
+        actions: advertised.map(({ id, surface, party }) => ({
             id,
             surface,
             ...(party === true ? { party: true } : {}),
@@ -458,11 +477,10 @@ export async function bootCommunityGame({ actions, load, showcase }) {
         throw Error('Missing Community showcase');
     let started = false;
     return joinCommunity({
-        actions: [{ id: 'showcase', surface: 'panel' }, ...actions],
+        actions,
+        showcase,
         async activate(connection) {
             if (started) throw Error('This game document has already started');
-            if (connection.action === 'showcase')
-                return openCommunityShowcase(connection, showcase);
             started = true;
             await load(connection, importCommunityGame);
         },

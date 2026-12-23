@@ -107,6 +107,21 @@
     }
     return IMPORTS.get(ENTRY.href);
   }
+  function preload(url) {
+    const ENTRY = new URL(url, document.baseURI);
+    if (ENTRY.origin !== location.origin || ENTRY.hash) {
+      return Promise.reject(new Error("Invalid game entry"));
+    }
+    let link = document.querySelector(`link[rel="modulepreload"][href="${ENTRY.href}"]`);
+    if (!link) {
+      link = document.createElement("link");
+      link.rel = "modulepreload";
+      link.href = ENTRY.href;
+      link.dataset.gamekitPreload = "";
+      document.head.append(link);
+    }
+    return watch(link).promise;
+  }
   document.addEventListener("load", settle, OPTIONS);
   document.addEventListener("error", settle, OPTIONS);
   window.addEventListener(
@@ -124,6 +139,7 @@
   );
   window.BloomGameLoader = Object.freeze({
     importGame,
+    preload,
     reportFailure,
     get failure() {
       return failure;

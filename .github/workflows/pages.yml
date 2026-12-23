@@ -42,7 +42,7 @@ jobs:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
               with:
                   repository: byh-playground/bloom-gamekit
-                  ref: v0.69.13
+                  ref: v0.71.0
                   path: .browser-kit
                   persist-credentials: false
                   sparse-checkout-cone-mode: false

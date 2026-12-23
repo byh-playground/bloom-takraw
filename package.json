@@ -7,9 +7,9 @@
         "node": ">=22"
     },
     "scripts": {
-        "build:pages": "node scripts/verify-community-sdk.mjs && node scripts/stage-pages.mjs",
+        "build:pages": "node scripts/check-coplanar.mjs && node scripts/verify-community-sdk.mjs && node scripts/stage-pages.mjs",
         "dev": "node scripts/dev-server.cjs",
-        "check": "node scripts/verify-community-sdk.mjs && node scripts/check.cjs",
+        "check": "node scripts/check-coplanar.mjs && node scripts/verify-community-sdk.mjs && node scripts/check.cjs",
         "test": "node scripts/test.cjs",
         "verify:dependencies": "node scripts/verify-dependencies.cjs",
         "build:itch": "node ../bloom-publisher/bin/bloom-publisher.mjs build --project . --platform itch",

@@ -47,6 +47,12 @@ export function hostCommunityGame({ frame, origin, onState, onReturn, onSignal }
     const options = { signal: listeners.signal };
     let state, detail, bootId, actions, timer, pulse, lastResponse, launch;
     let requested = false;
+    let preparedWaiters = [];
+    function settlePrepared(result) {
+        const waiters = preparedWaiters;
+        preparedWaiters = [];
+        for (const resolve of waiters) resolve(result);
+    }
     const retired = new Set();
     function send(type, fields = {}) {
         frame.contentWindow?.postMessage(
@@ -72,11 +78,15 @@ export function hostCommunityGame({ frame, origin, onState, onReturn, onSignal }
         } else if (state === 'closing') {
             timer = setTimeout(() => transition('delayed'), closeMs);
         } else if (['connecting', 'preparing', 'starting'].includes(state)) {
+            // Preparing now covers the whole showcase boot, so it gets the
+            // screen-startup budget; only the first response is a handshake.
             timer = setTimeout(
                 () => transition('failed', '연결 시간이 초과됐어요.'),
-                state === 'starting' ? startupMs : handshakeMs,
+                state === 'connecting' ? handshakeMs : startupMs,
             );
         }
+        if (next === 'standby') settlePrepared('standby');
+        else if (next === 'failed' || next === 'closed') settlePrepared('failed');
         if (next !== 'closed') onState(next, message);
     }
     function prepare() {
@@ -191,6 +201,14 @@ export function hostCommunityGame({ frame, origin, onState, onReturn, onSignal }
     transition('connecting');
     return {
         prepare,
+        // Resolves once preparation settles: 'standby' when the document is
+        // ready to activate, 'failed' when it cannot be. The building-entry
+        // loading gate waits on this instead of entering the room early.
+        whenPrepared() {
+            if (state === 'standby' || state === 'ready') return Promise.resolve('standby');
+            if (state === 'failed' || state === 'closed') return Promise.resolve('failed');
+            return new Promise((resolve) => preparedWaiters.push(resolve));
+        },
         activate(action, surface, party) {
             if (launch || state === 'closed' || !validAction(action, surface))
                 throw Error('Invalid Community activation');
@@ -374,8 +392,9 @@ export function joinCommunity({ actions, showcase: declaredShowcase, prepare, ac
         (showcase !== undefined && actions.some((a) => a.id === 'showcase'))
     )
         throw Error('Invalid Community client');
-    // The showcase is part of the default SDK flow: entering the room starts
-    // the demo loading, and the pad only reveals what is already prepared.
+    // The showcase is part of the default SDK flow: the building-entry
+    // loading gate waits for the demo boot, and the pad only reveals what
+    // is already prepared.
     let demo = null;
     const ensureDemo = () =>
         (demo ??= showcase === undefined ? null : createCommunityShowcase(showcase));
@@ -446,13 +465,18 @@ export function joinCommunity({ actions, showcase: declaredShowcase, prepare, ac
                 Promise.resolve()
                     .then(() => {
                         gameEntry();
-                        try {
-                            ensureDemo()?.preload();
-                        } catch (error) {
-                            // A broken showcase must not block the game itself.
-                            console.error(error);
-                        }
-                        return prepare?.(listeners.signal);
+                        // Standby means the showcase demo has finished booting
+                        // too, so the room never absorbs its load peak. A demo
+                        // that resolves 'failed' (or throws) still reaches
+                        // standby: the panel shows the failure immediately and
+                        // the game itself stays usable.
+                        const demoReady = Promise.resolve()
+                            .then(() => ensureDemo()?.preload())
+                            .catch((error) => {
+                                console.error(error);
+                                return 'failed';
+                            });
+                        return Promise.all([demoReady, prepare?.(listeners.signal)]);
                     })
                     .then(
                         () => {

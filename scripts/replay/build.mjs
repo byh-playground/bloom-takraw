@@ -41,7 +41,7 @@ function readFiles(repo, paths) {
 }
 
 const dist = new Map();
-const player = readFiles(kit, ['0.77.0:replay.js'])[0];
+const player = readFiles(kit, ['v0.77.0:replay.js'])[0];
 if (sha256(player) !== 'db8932d2f0c425d1d8adb25622454cb6180ec9481b7948a704f8f4b941fbdc92')
     throw Error('리플레이 SDK 0.77.0 해시를 확인하세요.');
 const manifest = { protocol: 1, game: 'bloom-takraw', builds: {} };

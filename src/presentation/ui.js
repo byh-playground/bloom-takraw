@@ -1,4 +1,4 @@
-import { TAKRAW_VERSION } from '../config/game.js';
+import { TAKRAW_PRODUCT_VERSION } from '../product.js';
 import { TAKRAW_MODES } from '../simulation/modes.js';
 import { copyDiagnostic } from '@bloom-gamekit/debug-tools';
 import { createNavigation } from '@bloom-gamekit/navigation';
@@ -49,7 +49,7 @@ class TakrawUI {
             this.nodes[id] = document.getElementById(id);
         this.coarse = window.matchMedia('(pointer: coarse)');
         this.showcase = 'showcase' in document.body.dataset; // 소개영상 iframe 안의 게임(?showcaseDemo=1)
-        document.getElementById('version-label').textContent = TAKRAW_VERSION;
+        document.getElementById('version-label').textContent = TAKRAW_PRODUCT_VERSION;
         this.home = new TakrawHomeScreen();
         const listen = (...args) => this.listen(...args),
             content = this.nodes['dialog-content'];

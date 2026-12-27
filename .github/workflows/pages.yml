@@ -21,6 +21,7 @@ jobs:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
                   persist-credentials: false
+                  fetch-depth: 0
             - name: Check static game entry points
               run: |
                   test -s index.html
@@ -37,6 +38,7 @@ jobs:
             - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
               with:
                   node-version: '26'
+                  check-latest: true
                   package-manager-cache: false
             - run: npm ci --ignore-scripts
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -45,10 +47,7 @@ jobs:
                   ref: v0.71.0
                   path: .browser-kit
                   persist-credentials: false
-                  sparse-checkout-cone-mode: false
-                  sparse-checkout: |
-                      /browser-build.mjs
-                      /browser-loader.js
+                  fetch-depth: 0
             - name: Stage and verify browser and PWA artifacts
               run: npm run build:pages
             - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0

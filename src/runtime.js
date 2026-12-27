@@ -1,3 +1,4 @@
+import { TAKRAW_PRODUCT_VERSION } from './product.js';
 import { takrawOpponents } from './config/schools.js';
 import * as THREE from 'three';
 import * as deterministic from '@bloom-gamekit/deterministic';
@@ -5,7 +6,7 @@ import { createSave, memoryAdapter } from '@bloom-gamekit/save';
 import { preparePwaIsolationReload, registerPwa } from '@bloom-gamekit/pwa';
 import { createMetrics, HttpAdapter, MemoryAdapter } from '@bloom-gamekit/metrics';
 
-import { TAKRAW_VERSION, TAKRAW_PRODUCT_NAME, TAKRAW_ID, TAKRAW_CONFIG } from './config/game.js';
+import { TAKRAW_PRODUCT_NAME, TAKRAW_ID, TAKRAW_CONFIG } from './config/game.js';
 import { createRuntimeDiagnostics } from './runtime/diagnostics.js';
 import { createRuntimeStores } from './runtime/stores.js';
 import { RuntimeAudio, takrawBgmLevel } from './runtime/audio.js';
@@ -227,7 +228,7 @@ async function bootTakraw(connection = null) {
             '@bloom-gamekit/object-pool',
         ].map((name) => [name, { url: import.meta.resolve(name), state: 'ready' }]),
     );
-    const diagnostics = createRuntimeDiagnostics({ version: TAKRAW_VERSION });
+    const diagnostics = createRuntimeDiagnostics({ version: TAKRAW_PRODUCT_VERSION });
     const recordError = diagnostics.recordError;
     const listeners = [];
 
@@ -244,7 +245,7 @@ async function bootTakraw(connection = null) {
     // 지표도 격리 장면에서는 메모리에만 남긴다. 개발자 본인 플레이는 수집 서버가 접속 키로 나중에 거른다.
     const metrics = createMetrics({
         game: TAKRAW_ID,
-        version: TAKRAW_VERSION,
+        version: TAKRAW_PRODUCT_VERSION,
         locale: LOCALE.locale,
         adapter: isolated ? new MemoryAdapter() : new HttpAdapter(TAKRAW_RUNTIME.metrics.endpoint),
     });
@@ -483,7 +484,7 @@ async function bootTakraw(connection = null) {
                 latestView = match.latestView;
             return {
                 product: TAKRAW_PRODUCT_NAME.en,
-                version: TAKRAW_VERSION,
+                version: TAKRAW_PRODUCT_VERSION,
                 status: config.status,
                 ready: boot.ready,
                 bootstrapStage: boot.stage,

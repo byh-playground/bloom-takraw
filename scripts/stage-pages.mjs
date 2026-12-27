@@ -28,3 +28,6 @@ const graph = { html: resolve(outDir, 'index.html'), out: outDir, check: false }
 await buildPwaRelease(graph);
 await buildPwaRelease({ ...graph, check: true });
 await verifyBrowserRelease(options);
+
+// 게임 본체와 PWA에는 넣지 않고 재생 요청 때만 받는다.
+await import('./replay/build.mjs');
